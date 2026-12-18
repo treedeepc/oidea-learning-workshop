@@ -1,0 +1,33 @@
+import assert from "node:assert/strict";
+const {chromium}=await import(process.env.ATLAS_PLAYWRIGHT_MODULE||"playwright");
+const browser=await chromium.launch({headless:true,channel:process.env.ATLAS_CHANNEL});
+const p=await browser.newPage({locale:"en-US",viewport:{width:1280,height:850}});
+p.setDefaultTimeout(5000);
+const errors=[];
+p.on("pageerror",e=>errors.push(e.message));
+const click=name=>p.getByRole("button",{name,exact:true}).first().click();
+try{
+ await p.goto(new URL("../web/study.html",import.meta.url).href);
+ await p.waitForSelector(".hero");assert.equal(await p.title(),"Learning Workshop");
+ assert.match(await p.innerText(".hero"),/Letters and sounds/);
+ await p.screenshot({path:"target/home-en.png"});
+ await p.setViewportSize({width:370,height:800});
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
+ await p.screenshot({path:"target/small-en.png"});
+ await click("Start learning");await p.waitForSelector(".lesson");
+ await click("Next lesson");await click("Settings");
+ await p.getByLabel("Interface language").selectOption("zh-CN");await click("Apply language");
+ await p.getByText("学习笔记",{exact:true}).waitFor();
+ await p.reload();await p.waitForSelector(".hero");assert.equal(await p.title(),"学习工坊");
+ assert.match(await p.innerText(".hero"),/第 2 课/);
+ await click("设置");await p.getByLabel("界面语言").selectOption("en");await click("保存语言设置");
+ await click("Switch to teacher");await click("Settings");
+ await p.getByLabel("Default relay URL").waitFor();
+ await click("Close");await click("Create classroom");
+ await p.getByLabel("Teacher creation key").waitFor();
+ await click("Close");await click("Course project guide");await p.getByText("course.atlas-course.json",{exact:true}).waitFor();
+ assert.equal(await p.locator(".guide-steps li").count(),5);
+ assert.doesNotMatch(await p.locator(".package-guide").textContent(),/[\u4e00-\u9fff]/);
+ await click("Teacher dashboard");await click("Edit");await p.getByLabel("Course title").waitFor();
+ assert.deepEqual(errors,[]);console.log("PASS English default, Chinese persistence, current lesson, mobile width, teacher settings and builder");
+}finally{await browser.close();}

@@ -1,0 +1,73 @@
+{
+  "format": "atlas.course",
+  "schemaVersion": 1,
+  "version": "1.0.0",
+  "id": "demo.english.habits",
+  "subject": "英语",
+  "title": "日常英语",
+  "description": "谈谈每天做的事。",
+  "stages": [
+    {
+      "id": "first",
+      "title": "一般现在时",
+      "lessons": [
+        {
+          "id": "habit",
+          "title": "第三人称与提问",
+          "minutes": 20,
+          "prerequisites": [],
+          "objectives": [
+            "使用 does 询问日常习惯"
+          ],
+          "sections": [
+            {
+              "type": "dialogue",
+              "title": "对话跟读",
+              "body": "Does Jo walk to school? Yes, she walks with Mia."
+            },
+            {
+              "type": "text",
+              "title": "句子拆解",
+              "body": "问句中 does 承担第三人称单数变化，walk 保留原形。陈述句没有助动词，walks 自己带上 s。"
+            }
+          ],
+          "vocabulary": [
+            {
+              "term": "walks",
+              "ipa": "/wɔːks/",
+              "meaning": "步行",
+              "formation": "walk + s，清辅音 /k/ 后的 s 读 /s/。"
+            }
+          ],
+          "exercises": [
+            {
+              "type": "choice",
+              "prompt": "Does he ___ home?",
+              "options": [
+                "walks",
+                "walk"
+              ],
+              "answer": 1,
+              "explanation": "does 后跟动词原形。"
+            },
+            {
+              "type": "speaking",
+              "prompt": "询问她是否步行回家。",
+              "answer": "Does she walk home?",
+              "explanation": "用 she 替换人名，home 表方向时前面不加 to。"
+            }
+          ],
+          "sources": [],
+          "media": [
+            {
+              "type": "audio",
+              "title": "问答跟读 · 合成语音",
+              "path": "media/walk.wav",
+              "transcript": "Does Jo walk to school? Yes, she walks with Mia."
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

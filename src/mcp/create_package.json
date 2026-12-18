@@ -1,0 +1,241 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,47}$",
+      "description": "Short stable lowercase course slug, e.g. python-basics."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 100
+    },
+    "subject": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 80
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 600
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32
+    },
+    "edition": {
+      "type": "string",
+      "enum": [
+        "full",
+        "student"
+      ]
+    },
+    "stages": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "title": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80
+          },
+          "lessons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "title": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 90
+                },
+                "objectives": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 350
+                  },
+                  "minItems": 1,
+                  "maxItems": 10
+                },
+                "minutes": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 600
+                },
+                "sections": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 80
+                      },
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "text",
+                          "reading",
+                          "code",
+                          "diagram",
+                          "dialogue"
+                        ]
+                      },
+                      "body": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 3900,
+                        "description": "Complete lesson text, worked example, dialogue or code, not a path."
+                      }
+                    },
+                    "required": [
+                      "title",
+                      "body"
+                    ]
+                  },
+                  "minItems": 1,
+                  "maxItems": 60
+                },
+                "exercises": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "practice",
+                          "choice",
+                          "writing",
+                          "speaking",
+                          "code",
+                          "translation",
+                          "listening",
+                          "reading",
+                          "debug"
+                        ]
+                      },
+                      "prompt": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 1800
+                      },
+                      "options": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 900
+                        },
+                        "minItems": 2,
+                        "maxItems": 6
+                      },
+                      "answer": {
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 6000
+                          },
+                          {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 5
+                          }
+                        ],
+                        "description": "Zero-based option index for choice, text otherwise. Omit for student edition."
+                      },
+                      "explanation": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 2000
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "prompt"
+                    ]
+                  },
+                  "minItems": 0,
+                  "maxItems": 40
+                },
+                "media": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "properties": {
+                      "type": {
+                        "type": "string",
+                        "enum": [
+                          "audio",
+                          "video"
+                        ]
+                      },
+                      "title": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 120
+                      },
+                      "path": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300,
+                        "description": "Existing file under media/ in the active project, only when requested. No URLs."
+                      },
+                      "transcript": {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 30000
+                      }
+                    },
+                    "required": [
+                      "type",
+                      "title",
+                      "path"
+                    ]
+                  },
+                  "minItems": 0,
+                  "maxItems": 12
+                }
+              },
+              "required": [
+                "title",
+                "objectives",
+                "sections",
+                "exercises"
+              ]
+            },
+            "minItems": 1,
+            "maxItems": 100
+          }
+        },
+        "required": [
+          "title",
+          "lessons"
+        ]
+      },
+      "minItems": 1,
+      "maxItems": 40
+    }
+  },
+  "required": [
+    "id",
+    "title",
+    "subject",
+    "description",
+    "stages"
+  ]
+}

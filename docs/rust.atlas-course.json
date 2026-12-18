@@ -1,0 +1,109 @@
+{
+  "format": "atlas.course",
+  "schemaVersion": 1,
+  "version": "1.0.0",
+  "id": "demo.rust.macros",
+  "subject": "Rust",
+  "title": "Rust 宏入门",
+  "description": "从一次表达式展开观察宏与函数的区别。",
+  "stages": [
+    {
+      "id": "declarative",
+      "title": "声明宏",
+      "lessons": [
+        {
+          "id": "once",
+          "title": "表达式只求值一次",
+          "minutes": 30,
+          "prerequisites": [],
+          "objectives": [
+            "识别 expr 捕获的范围",
+            "利用局部绑定避免重复副作用"
+          ],
+          "sections": [
+            {
+              "type": "code",
+              "title": "示例",
+              "body": "macro_rules! twice { ($x:expr) => {{ let v = $x; v + v }}; }\nfn main() {\n    let mut n = 0;\n    let sum = twice!({ n += 1; n });\n    assert_eq!((sum,n), (2,1));\n}"
+            },
+            {
+              "type": "text",
+              "title": "为什么是 1",
+              "body": "宏先在编译期把调用替换为一个块表达式。运行到 let 时，传入的块把 n 从 0 改为 1。后面的 v + v 只读取两次可复制的整数，不再执行 n += 1。"
+            },
+            {
+              "type": "diagram",
+              "title": "展开与求值",
+              "body": "twice!(输入块) → let v = 输入块 → v + v\n                    n = 1       1 + 1"
+            },
+            {
+              "type": "text",
+              "title": "反例",
+              "body": "如果把转写体换成 ($x) + ($x)，输入块会运行两次，两个操作数依次为 1、2，最终 n 为 2。"
+            }
+          ],
+          "files": [
+            {
+              "path": "src/main.rs",
+              "content": "macro_rules! twice { ($x:expr) => {{ let v = $x; v + v }}; }\nfn main() {\n    let mut n = 0;\n    let sum = twice!({ n += 1; n });\n    assert_eq!((sum,n), (2,1));\n}"
+            }
+          ],
+          "exercises": [
+            {
+              "type": "choice",
+              "prompt": "原程序运行后 n 等于几？",
+              "options": [
+                "1",
+                "2"
+              ],
+              "answer": 0,
+              "explanation": "输入表达式只出现在绑定右侧一次。"
+            },
+            {
+              "type": "code",
+              "prompt": "改为三倍，仍只执行一次输入块。",
+              "answer": "macro_rules! triple { ($x:expr) => {{ let v = $x; v + v + v }}; }\nfn main(){ let mut n = 0; assert_eq!(triple!({n += 1; n}),3); assert_eq!(n,1); }",
+              "explanation": "第二个断言专门检查副作用次数，单看求和结果不足以验证一般情况。"
+            }
+          ],
+          "sources": [
+            {
+              "title": "Rust Reference · Macros by Example",
+              "url": "https://doc.rust-lang.org/reference/macros-by-example.html"
+            }
+          ],
+          "media": [
+            {
+              "type": "video",
+              "title": "宏展开与运行时求值",
+              "path": "media/twice.webm",
+              "transcript": "先展开输入块，用 v 绑定它的结果。运行时 n 只增加一次，最后得到 (2, 1)。",
+              "captions": [
+                {
+                  "start": 0,
+                  "end": 2.5,
+                  "text": "初始 n 为 0"
+                },
+                {
+                  "start": 2.5,
+                  "end": 5,
+                  "text": "宏展开，输入只出现一次"
+                },
+                {
+                  "start": 5,
+                  "end": 7.5,
+                  "text": "输入块执行一次，n 变为 1"
+                },
+                {
+                  "start": 7.5,
+                  "end": 10,
+                  "text": "v + v 的结果为 2"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

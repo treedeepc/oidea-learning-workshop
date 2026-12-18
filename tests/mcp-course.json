@@ -1,0 +1,78 @@
+{
+  "id": "sound-lab",
+  "title": "声音小实验",
+  "subject": "科学",
+  "description": "通过聆听与观察，练习描述声音。",
+  "stages": [
+    {
+      "title": "仔细听",
+      "lessons": [
+        {
+          "title": "声音的节奏",
+          "objectives": [
+            "用时间间隔描述节奏"
+          ],
+          "minutes": 12,
+          "sections": [
+            {
+              "title": "听一听",
+              "body": "先听十秒，再用手指跟着声音轻敲桌面。比较前后三次敲击的间隔，描述节奏的变化。"
+            }
+          ],
+          "media": [
+            {
+              "type": "audio",
+              "title": "脚步声",
+              "path": "media/walk.wav"
+            }
+          ],
+          "exercises": [
+            {
+              "type": "choice",
+              "prompt": "哪段节奏更均匀？",
+              "options": [
+                "每隔一秒敲一下",
+                "间隔一秒、三秒、两秒"
+              ],
+              "answer": 0,
+              "explanation": "均匀的节奏具有相等的时间间隔。"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "title": "动手做",
+      "lessons": [
+        {
+          "title": "给画面配音",
+          "objectives": [
+            "按动作安排声音"
+          ],
+          "sections": [
+            {
+              "title": "记录",
+              "type": "code",
+              "body": "动作 | 起点 | 声音\n转身 | 0:02 | 衣料摩擦"
+            }
+          ],
+          "media": [
+            {
+              "type": "video",
+              "title": "动作演示",
+              "path": "media/twice.webm"
+            }
+          ],
+          "exercises": [
+            {
+              "type": "practice",
+              "prompt": "描述配音方案。",
+              "answer": "先观察动作，再选取相符的环境音。",
+              "explanation": "每个声音的起点应和动作一致。"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
