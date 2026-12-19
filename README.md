@@ -2,6 +2,20 @@
 
 OpenIDEA 独立插件，标识为 `treedeep.study`。当前版本 0.1.8。Atlas 仅展示介绍页。
 
+## 权限说明 · Capabilities and permissions
+
+学习工坊仅要求本地存储权限。拒绝全部可选权限后，仍可离线学习内置课程、手动选择 ZIP 导入、做练习和记笔记。可在 OpenIDEA 的「设置 → 插件」中管理授权。
+
+Only `storage` is required. You can decline all four optional grants in [`plugin.toml`](plugin.toml) and still study built-in courses, import a ZIP through the file picker, complete exercises and take notes offline.
+
+| Capability | What Learning Workshop uses it for | If declined |
+| --- | --- | --- |
+| `storage` (required) | Keeps the course library, progress, notes, classroom records and settings in OpenIDEA’s local plugin storage. | OpenIDEA cannot enable the plugin without this grant. |
+| `net:ask` (optional) | OpenIDEA asks per host. The configured model endpoint receives the topic you confirm for AI research. The configured classroom relay handles enrollment, course transfers, submissions and feedback. The plugin accepts HTTPS or loopback HTTP. | Declining the capability blocks both services. Denying a specific host blocks requests to that host only. Offline study still works. |
+| `secrets` (optional) | OpenIDEA stores the model API key as `study-model-key` in the system keychain and inserts it into the model request’s Authorization header. The plugin cannot read back the stored key. | The plugin cannot save or use the model key, so in-lesson AI research is unavailable. Classroom access does not require this key. |
+| `project.read` (optional) | Reads the open project’s course manifest, linked lessons, teaching files, resources and media for editing, import and export. MCP tools also use it to read course content or include project media. | Current-project import, loading linked files, project export and MCP reads are unavailable. You can still choose a self-contained course file or ZIP manually. |
+| `project.write` (optional) | Saves lesson edits to `lessons/*.oilesson`, `teaching/*.oiteach` and linked Markdown or text files under `lessons/`. Saving also needs `project.read` to check for conflicting edits. | The editor cannot write these changes back to the project. With read access you can still view the files. You can also edit and save a separate course-library copy. |
+
 ## 开始使用
 
 ### 管理课程
