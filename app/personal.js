@@ -4,7 +4,7 @@ import {tr} from "./i18n.js";
 import {digest,local,localSdp,sendCourse,receiveCourse} from "./peers.js";
 import {el,input,btn,dlg,uid,notice} from "./ui.js";
 import {addCourse,courses} from "./library.js";
-import {parseCourse,serializeCourse} from "./atlas-course-format.js";
+import {parseCourse,serializeCourse,hasTeaching} from "./atlas-course-format.js";
 
 const MAX=48*1024*1024;
 function decode(text,type){
@@ -45,7 +45,7 @@ function outgoing(body,label,value){
 }
 export async function sendPersonal(key){
  const pkg=courses.get(key);
- if(!pkg||!key.startsWith("local."))throw Error(tr("仅支持学生自行导入的个人课包"));
+ if(!pkg||!/^(local|preview)\./.test(key)||hasTeaching(pkg))throw Error(tr("仅支持学生自行导入的个人课包"));
  const text=serializeCourse(pkg),bytes=new TextEncoder().encode(text);
  const {pc,d,body,status,end}=pairing(tr("分享个人课程"));
  el(body,"h3","",pkg.title);
@@ -90,6 +90,7 @@ export function receivePersonal(show){
          try{
            if(!d.open)return;
            const pkg=parseCourse(text);
+           if(hasTeaching(pkg))throw Error(tr("个人互传不接收讲师资料。"));
            if(pkg.title!==item.title)throw Error(tr("课程名称不一致"));
            const key=await addCourse(pkg,false);
            if(!key)return end(tr("已取消保存"));

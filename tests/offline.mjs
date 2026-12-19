@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import {english,rust} from "../app/catalog.js";
 import {parseCourse,serializeCourse,studentCopy} from "../app/atlas-course-format.js";
+import {importFiles} from "../app/archives.js";
 const {chromium}=await import(process.env.ATLAS_PLAYWRIGHT_MODULE||"playwright");
 const browser=await chromium.launch({headless:true,channel:process.env.ATLAS_CHANNEL});
 const page=await browser.newPage({locale:'zh-CN'});
@@ -16,6 +17,7 @@ try{
  let respond;
  window.openidea={onMessage(fn){respond=fn},postMessage(raw){
  const {op,key,value,requestId}=JSON.parse(raw);
+ if(op==="open-export")return respond(JSON.stringify({requestId,data:false})); // Single-frame fallback.
  if(op==="put")db.set(key,value);else if(op==="remove")db.delete(key);else if(op!=="get")throw Error(op);
  respond(JSON.stringify({requestId,data:db.get(key)}));
  },saveFile({data}){window.exported=data;return true;}};
@@ -28,7 +30,7 @@ try{
  await ui.locator(".hero").waitFor();
  const load=async data=>{
   await click("导入课程");
-  await ui.locator('dialog input[type=file]').first().setInputFiles({name:"sample.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(data))});
+  await ui.locator('dialog input[type=file]').first().setInputFiles({name:"sample.oicourse",mimeType:"application/octet-stream",buffer:Buffer.from(JSON.stringify(data))});
   await ui.locator("dialog").waitFor({state:"hidden"});
  };
  const pkg=english(), rs=rust();
@@ -40,12 +42,11 @@ try{
  const all=p=>p.stages.flatMap(g=>g.lessons);
  const sample={...pkg,id:"new.music",title:"音画练习",subject:"音乐",stages:[{id:"practice",title:"第一阶段",lessons:[{...all(pkg)[0],prerequisites:[],media:[...all(pkg),...all(rs)].flatMap(l=>l.media)}]}]};
  await load(sample);
- await click("导出课程");await click("另存为 JSON");
- const saved=await ui.locator("body").evaluate(()=>window.exported);
- assert.deepEqual(parseCourse(saved),parseCourse(sample));
+ assert.equal(await ui.getByText("另存为 JSON").count(),0);
  await click("导出课程");await click("导出 ZIP");
  await ui.locator("dialog").waitFor({state:"hidden"});
  const zip=await ui.locator("body").evaluate(()=>Array.from(window.exported));
+ assert.deepEqual(await importFiles(new File([Uint8Array.from(zip)],"saved.zip")),parseCourse(sample));
  assert.deepEqual(zip.slice(0,4),[80,75,3,4]);
  await click("导入课程");
  await ui.locator("dialog input[type=file]").first().setInputFiles({name:"media.zip",mimeType:"application/zip",buffer:Buffer.from(zip)});

@@ -23,6 +23,23 @@ function paint(range,value){
 export function mediaBox(parent,item,showTitle=true){
  const video=item.type==="video",box=el(parent,"section","media");
  if(showTitle)el(box,"strong","",item.title);
+ if(item.type==="image"){
+   const image=el(box,"img","block-image");
+   image.alt=item.title;image.decoding="async";
+   image.onerror=()=>{image.hidden=true;el(box,"small","muted",tr("无法显示图片，请检查文件格式。"));};
+   if(item.base64)image.src="data:"+mediaType(item)+";base64,"+item.base64;
+   else{
+     image.hidden=true;
+     el(box,"p","muted",tr("课程包未内嵌 ")+item.path+tr("，可手动选择对应文件。"));
+     const pick=el(box,"input");pick.type="file";pick.accept=mediaType(item);
+     pick.onchange=async()=>{
+       if(!pick.files[0])return;
+       try{image.src="data:"+mediaType(item)+";base64,"+await readMedia(pick.files[0]);image.hidden=false;}
+       catch(e){error(e);}
+     };
+   }
+   return;
+ }
  const player=el(box,"div","player "+item.type+"-player");
  const node=el(player,item.type);node.preload="metadata";node.playsInline=true;
  node.setAttribute("aria-label",item.title);

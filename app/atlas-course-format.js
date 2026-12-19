@@ -1,7 +1,26 @@
 import {locale,tr} from "./i18n.js";
 // Versioned portable content. Reader state and model responses never enter this object.
 const maxBytes = 48 * 1024 * 1024;
-const types = {audio:{wav:"wav",mp3:"mpeg",m4a:"mp4",ogg:"ogg",webm:"webm"},video:{mp4:"mp4",webm:"webm",ogv:"ogg"}};
+const types = {audio:{wav:"wav",mp3:"mpeg",m4a:"mp4",ogg:"ogg",webm:"webm"},video:{mp4:"mp4",webm:"webm",ogv:"ogg"},image:{jpg:"jpeg",jpeg:"jpeg",png:"png",gif:"gif",webp:"webp",avif:"avif"}};
+export const mediaAccept=type=>Object.keys(types[type]).map(ext=>"."+ext).join(",");
+export const isMedia=block=>Object.hasOwn(types,block.type);
+
+// Two ordered streams keep old manifests readable and store each media payload once.
+export function lessonBlocks(lesson){
+  const {sections,blockOrder}=lesson,media=lesson.media??[];
+  if(blockOrder===undefined)return [...media,...sections];
+  if(Array.isArray(blockOrder)&&blockOrder.length===sections.length+media.length){
+    let s=0,m=0;
+    const blocks=blockOrder.map(kind=>kind==="section"?sections[s++]:kind==="media"?media[m++]:null);
+    if(blocks.every(Boolean))return blocks;
+  }
+  throw Error(tr("内容块顺序与段落或媒体数量不符。"));
+}
+export function setLessonBlocks(lesson,blocks){
+  lesson.sections=blocks.filter(b=>!isMedia(b));
+  lesson.media=blocks.filter(isMedia);
+  lesson.blockOrder=blocks.map(b=>isMedia(b)?"media":"section");
+}
 const list = (v,min=0,max=100) => {
   if (!Array.isArray(v) || v.length<min || v.length>max) throw Error(tr("列表长度须为 ")+min+tr(" 至 ")+max);
   return v;
@@ -41,7 +60,9 @@ export function mediaType(m) {
   return m.type+"/"+types[m.type][ext];
 }
 function media(x) {
-  const m={type:one(x.type,["audio","video"]),title:str(x.title,120),path:path(x.path)};
+  const file=str(x.path,300).replaceAll("\\","/");
+  if(file.endsWith("/"))throw Error(tr("请选择 media/ 下的具体文件，例如 media/test.mp3。"));
+  const m={type:one(x.type,["audio","video","image"]),title:str(x.title,120),path:path(file)};
   if(!m.path.startsWith("media/")) throw Error(tr("媒体请放到 media/ 下"));
   mediaType(m);
   if(x.transcript!=null) m.transcript=str(x.transcript,30000);
@@ -60,9 +81,21 @@ function lesson(x,student) {
   if(!Number.isInteger(l.minutes)||l.minutes<1||l.minutes>600) throw Error(tr("课时分钟数无效"));
   l.prerequisites=list(x.prerequisites??[]).map(id);
   l.objectives=list(x.objectives,1,10).map(s=>str(s,350));
-  l.sections=list(x.sections,1,60).map(s=>({
-    type:one(s.type,["text","code","dialogue","diagram","reading"]),title:str(s.title,80),body:str(s.body,3900)
-  }));
+  l.sections=list(x.sections,1,60).map((s,i)=>{
+    const title=str(s.title,80);
+    if(typeof s.body==="string"&&!s.body.trim())throw Error(l.id+" · "+(i+1)+" · "+title+" · "+tr("正文为空，请填写内容或移除该段落。"));
+    return {
+      type:one(s.type,["text","code","dialogue","diagram","reading"]),title,body:str(s.body,3900),
+      ...(!student&&s.speakerNotes?{speakerNotes:str(s.speakerNotes,6000)}:{})
+    };
+  });
+  if(!student&&x.teaching){
+    const fields={};
+    for(const key of ["preparation","recording","cover"]){
+      if(x.teaching[key])fields[key]=str(x.teaching[key],key==="cover"?400000:40000);
+    }
+    if(Object.keys(fields).length)l.teaching=fields;
+  }
   l.vocabulary=list(x.vocabulary??[],0,60).map(v=>({term:str(v.term,80),ipa:str(v.ipa,120),meaning:str(v.meaning,300),formation:str(v.formation,500)}));
   l.files=list(x.files??[],0,24).map(f=>({path:path(f.path),content:str(f.content,30000)}));
   if(new Set(l.files.map(f=>f.path)).size!==l.files.length) throw Error(tr("项目文件路径重复"));
@@ -73,18 +106,44 @@ function lesson(x,student) {
     return {title:str(s.title,128),url};
   });
   l.media=list(x.media??[],0,12).map(media);
+  if(x.blockOrder!==undefined){
+    l.blockOrder=list(x.blockOrder,1,72).slice();
+    lessonBlocks(l);
+  }
   if(l.sections.reduce((n,s)=>n+s.body.length,0)>26000) throw Error(tr("单课正文超过 26000 字"));
   return l;
+}
+const segments=new Intl.Segmenter(undefined,{granularity:"grapheme"});
+export function iconText(value){
+  if(typeof value!=="string")return "";
+  const text=value.trim().replace(/[\x00-\x1f\x7f]/g,"");
+  let out="",n=0;
+  for(const {segment} of segments.segment(text)){
+    if(++n>2||out.length+segment.length>48)break;
+    out+=segment;
+  }
+  return out;
 }
 export function parseCourse(raw) {
   if (typeof raw==="string") {
     if (new Blob([raw]).size>maxBytes) throw Error(tr("文件超过 48 MiB，请将媒体拆分为外部文件"));
-    try {raw=JSON.parse(raw.replace(/^\uFEFF/,""));} catch {throw Error(tr("课程 JSON 格式错误"));}
+    try {raw=JSON.parse(raw.replace(/^\uFEFF/,""));} catch {throw Error(tr("课程文件格式错误"));}
   }
   if(raw?.format!=="atlas.course" || raw.schemaVersion!==1) throw Error(tr("需要 atlas.course 格式的 v1 课程包"));
   const pkg={format:raw.format,schemaVersion:1,id:id(raw.id),version:str(raw.version,32),
     subject:str(raw.subject||raw.track,80),title:str(raw.title,100),description:str(raw.description,600)};
   if(raw.edition==="student") pkg.edition="student";
+  if(typeof raw.icon==="string"&&/^[a-z][a-z0-9-]{0,31}$/.test(raw.icon))pkg.icon=raw.icon;
+  if(raw.icon?.type==="text"){
+    const text=str(raw.icon.text,48);
+    if(text!==iconText(text))throw Error(tr("文字图标最多两个字符。"));
+    pkg.icon={type:"text",text};
+  }
+  if(raw.practiceArchive!=null){
+    const data=raw.practiceArchive;
+    if(typeof data!=="string"||data.length>16*1024*1024||data.length%4||!/^UEsDB[A-Za-z0-9+/]+={0,2}$/.test(data))throw Error(tr("练习资料包格式无效。"));
+    pkg.practiceArchive=data;
+  }
   const ids=new Set(), stages=new Set(), titles=new Set();
   pkg.stages=list(raw.stages,1,40).map((s,i)=>{
     const key=id(s.id), title=str(s.title,80);
@@ -105,6 +164,10 @@ export function parseCourse(raw) {
 
 export function studentCopy(pkg) {
   return parseCourse({...pkg,edition:"student"});
+}
+
+export function hasTeaching(pkg){
+  return pkg.stages.some(g=>g.lessons.some(l=>l.teaching||l.sections.some(s=>s.speakerNotes)));
 }
 
 export function serializeCourse(pkg, includeMedia=true) {

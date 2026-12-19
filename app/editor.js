@@ -1,7 +1,10 @@
-import {lessonActions,lessonEditor,mediaPreview} from "./project-assets.js";
+import {lessonActions} from "./project-assets.js";
+import {iconPicker} from "./course-icons.js";
+import {blockEditor} from "./block-editor.js";
 import {tr} from "./i18n.js";
-import {btn,el,input,row,details,select,fileButton,flat,uid,notice} from "./ui.js";
-import {addCourse,builtins,seed} from "./library.js";
+import {btn,el,input,row,details,select,flat,uid,notice} from "./ui.js";
+import {addCourse,builtins,seed,credentialFor} from "./library.js";
+import {exportZip,projectDraft} from "./archives.js";
 import {fileOut} from "./platform.js";
 import {readMedia} from "./atlas-course-format.js";
 
@@ -31,15 +34,17 @@ export function editorPage(root,source,{back,done,documentMode:doc}){
  const status=el(identity,"small","",doc?doc.message:copy?tr("编辑副本"):"");
  status.setAttribute("role","status");
  function changed(){
-   if(doc){doc.change(course,status);return;}
+   if(doc){doc.change(course,status,lesson);return;}
    dirty=true;status.textContent=tr("未保存");warning.hidden=true;
  }
  const actions=row(bar,"editor-actions");
  if(doc&&!doc.readOnly)lessonActions(actions);
  const draft=btn(actions,tr("导出草稿"),async()=>{
-   if(await fileOut("draft.atlas-course.json",JSON.stringify(course,null,2)))notice(tr("草稿已导出"));
+   const credential=credentialFor(source);
+   const data=credential?await exportZip(course,"",credential):doc?.split?await projectDraft(course):JSON.stringify(course,null,2);
+   if(await fileOut(credential||doc?.split?"draft.zip":"draft.oicourse",data))notice(tr("草稿已导出"));
  },"","down");
- const save=doc?btn(actions,tr("校验清单"),()=>doc.check(course),"primary","check")
+ const save=doc?btn(actions,tr("校验清单"),()=>doc.check(course),"","check")
   :btn(actions,tr("保存并预览"),async()=>{
     warning.hidden=true;content.inert=true;identity.inert=true;draft.disabled=true;
     try{
@@ -47,6 +52,10 @@ export function editorPage(root,source,{back,done,documentMode:doc}){
       if(key){done(key);notice(tr("课程已保存"));}
     }finally{content.inert=false;identity.inert=false;draft.disabled=false;}
    },"primary","check");
+ if(doc){
+   const publish=btn(actions,tr("加密导出课件"),()=>doc.exportCourse(course),"primary","down");
+   doc.onExport(()=>publish.click());
+ }
  let warning,stay;
  if(!doc){
    warning=row(head,"editor-warning split");warning.hidden=true;
@@ -74,11 +83,22 @@ export function editorPage(root,source,{back,done,documentMode:doc}){
  const basics=el(info,"div","editor-fields course-fields");
  textField(basics,tr("课程名称"),course,"title").addEventListener("input",()=>caption.textContent=course.title);
  textField(basics,tr("学科"),course,"subject");
+ iconPicker(basics,course,changed);
  textField(basics,tr("课程简介"),course,"description","textarea");
  if(doc){
    const ids=el(info,"div","editor-fields course-fields course-ids");
    textField(ids,tr("课程 ID"),course,"id");
    textField(ids,tr("课程版本"),course,"version");
+   const refs=details(info,tr("公开资料")+" · "+(course.resourceFiles?.length||0),"editor-resources");
+   el(refs,"p","muted",tr("仅列出允许学生下载的文件。项目导入或导出时会按清单重新读取，保留目录结构。"));
+   const published=input(refs,tr("资料路径（每行一项）"),"resources/assignments/TO01.md",(course.resourceFiles||[]).join("\n"),"textarea");
+   published.oninput=()=>{
+     const paths=published.value.split("\n").map(v=>v.trim().replaceAll("\\","/")).filter(Boolean);
+     if(paths.length)course.resourceFiles=paths;else delete course.resourceFiles;
+     delete course.practiceArchive;
+     delete course.practicePath;
+     refs.querySelector("summary").textContent=tr("公开资料")+" · "+paths.length;
+   };
  }
  const form=el(pane,"section","editor-panel lesson-form");
  let stageName,lessonName,stageLabel,lessonLabel;
@@ -128,16 +148,25 @@ export function editorPage(root,source,{back,done,documentMode:doc}){
    goals.oninput=()=>lesson.objectives=goals.value.split("\n").filter(Boolean);
    const tabs=row(form,"editor-tabs"),panels=el(form,"div","editor-items");
    const buttons=new Map();
-   for(const [key,title] of [["sections",tr("课文段落")],["media",tr("音视频")],["exercises",tr("练习与作业")]]){
+   for(const [key,title] of [["sections",tr("内容块")],["media",tr("媒体库")],["exercises",tr("练习与作业")]]){
      const b=btn(tabs,title,()=>{tab=key;renderItems();},"plain");
      buttons.set(key,[b,el(b,"span")]);
    }
-   function renderItems(){
+   function renderItems(focus){
      for(const [key,[b,count]] of buttons){
        b.setAttribute("aria-pressed",String(tab===key));
-       count.textContent=lesson[key]?.length||0;
+       count.textContent=(lesson[key]?.length||0)+(key==="sections"?lesson.media?.length||0:0);
      }
      panels.replaceChildren();
+     if(tab!=="exercises"){
+       const readFile=async file=>{
+         reading++;save.disabled=draft.disabled=content.inert=true;
+         try{return await readMedia(file);}
+         finally{if(!--reading)save.disabled=draft.disabled=content.inert=false;}
+       };
+       blockEditor({panels,lesson,course,doc,mediaOnly:tab==="media",changed,renderItems,readFile,textField,choiceField,focus});
+       return;
+     }
      const tools=row(panels,"editor-tools");
      const list=el(panels,"div","editor-list");
      const entries=lesson[tab]||[];
@@ -149,71 +178,26 @@ export function editorPage(root,source,{back,done,documentMode:doc}){
      function remove(parent,label,index){
        btn(parent,label,()=>{entries.splice(index,1);changed();renderItems();},"plain remove");
      }
-     if(tab==="sections"){
-       btn(tools,tr("添加段落"),()=>add({type:"text",title:tr("新段落"),body:""}),"","add");
-       if(doc)btn(tools,tr("引用课文文件"),()=>add({type:"reading",title:tr("新段落"),path:"lessons/"}),"","file");
-       entries.forEach((s,i)=>{
-         const item=el(list,"div","editor-item");
-         const line=el(item,"div","editor-fields section-fields");
-         choiceField(line,tr("内容类型"),[["text",tr("正文")],["dialogue",tr("对话")],["code",tr("代码")],["diagram",tr("图示")],["reading",tr("阅读")]],s.type,v=>s.type=v);
-         textField(line,tr("段落标题"),s,"title");
-         if(entries.length>1)remove(line,tr("移除段落"),i);
-         if(doc&&s.path!==undefined){
-           const path=textField(item,tr("课文文件路径"),s,"path");
-           lessonEditor(item,path,doc.readOnly);
-           item.append(path.parentElement);
-         }else textField(item,tr("内容"),s,"body","textarea").className="editor-text";
-       });
-     }else if(tab==="media"){
-       for(const [kind,label,accept] of [["audio",tr("添加音频"),".wav,.mp3,.m4a,.ogg,.webm"],["video",tr("添加视频"),".webm,.mp4,.ogv"]]){
-         if(doc){
-           btn(tools,label,()=>add({type:kind,title:kind==="audio"?tr("音频"):tr("视频"),path:"media/"}),"","add");
-           continue;
-         }
-         fileButton(tools,label,accept,async file=>{
-           reading++;save.disabled=draft.disabled=true;
-           try{
-             const base64=await readMedia(file);
-             if(!root.isConnected)return;
-             const media={title:file.name,type:kind,path:"media/"+file.name,base64};
-             if(list.isConnected)add(media);
-             else {entries.push(media);changed();if(form.contains(tabs))renderItems();}
-           }finally{if(!--reading)save.disabled=draft.disabled=false;}
-         });
-       }
-       if(!entries.length)el(list,"p","muted",tr("本课还没有音视频。单个文件最多 32 MiB。"));
-       entries.forEach((m,i)=>{
-         const item=el(list,"div","editor-item");
-         const line=row(item,"split");el(line,"strong","",m.type==="audio"?tr("音频"):tr("视频"));
-         remove(line,tr("移除"),i);
-         textField(item,tr("媒体标题"),m,"title");
-         const path=doc&&!m.base64?textField(item,tr("媒体文件路径"),m,"path"):null;
-         if(!path)el(item,"small","",m.path);
-         mediaPreview(item,path,m,course.workshopSamples===true);
-         if(path)item.append(path.parentElement);
-       });
-     }else{
-       for(const type of ["choice","practice"]){
-         btn(tools,type==="choice"?tr("添加选择题"):tr("添加实践题"),()=>add(type==="choice"
-           ?{type,prompt:"",options:["",""],answer:0,explanation:""}:{type,prompt:"",answer:"",explanation:""}),"","add");
-       }
-       if(!entries.length)el(list,"p","muted",tr("本课还没有练习。"));
-       entries.forEach((e,i)=>{
-         const item=el(list,"div","editor-item");
-         const line=row(item,"split");
-         el(line,"strong","",tr("题目 ")+(i+1));remove(line,tr("移除题目"),i);
-         textField(item,tr("题干"),e,"prompt","textarea");
-         if(e.options){
-           const options=el(item,"div","editor-fields option-fields");
-           e.options.forEach((_,j)=>textField(options,tr("选项 ")+(j+1),e.options,j));
-         }
-         if(course.edition!=="student"){
-           if(e.options)choiceField(item,tr("正确选项"),e.options.map((_,j)=>[j,tr("正确选项 ")+(j+1)]),e.answer,v=>e.answer=Number(v));
-           else textField(item,tr("参考答案"),e,"answer","textarea");
-           textField(item,tr("解析"),e,"explanation","textarea");
-         }
-       });
+     for(const type of ["choice","practice"]){
+       btn(tools,type==="choice"?tr("添加选择题"):tr("添加实践题"),()=>add(type==="choice"
+         ?{type,prompt:"",options:["",""],answer:0,explanation:""}:{type,prompt:"",answer:"",explanation:""}),"","add");
      }
+     if(!entries.length)el(list,"p","muted",tr("本课还没有练习。"));
+     entries.forEach((e,i)=>{
+       const item=el(list,"div","editor-item");
+       const line=row(item,"split");
+       el(line,"strong","",tr("题目 ")+(i+1));remove(line,tr("移除题目"),i);
+       textField(item,tr("题干"),e,"prompt","textarea");
+       if(e.options){
+         const options=el(item,"div","editor-fields option-fields");
+         e.options.forEach((_,j)=>textField(options,tr("选项 ")+(j+1),e.options,j));
+       }
+       if(course.edition!=="student"){
+         if(e.options)choiceField(item,tr("正确选项"),e.options.map((_,j)=>[j,tr("正确选项 ")+(j+1)]),e.answer,v=>e.answer=Number(v));
+         else textField(item,tr("参考答案"),e,"answer","textarea");
+         textField(item,tr("解析"),e,"explanation","textarea");
+       }
+     });
    }
    renderItems();
  }

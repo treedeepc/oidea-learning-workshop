@@ -25,27 +25,33 @@ path = "README.md"
 content = '''
 # Learning Workshop · 课程项目
 
-1. 编辑 course.atlas-course.json 中的课程名称、学科和简介。课程 id 发布后保持不变，每次修订更新 version。
-2. stages 数组按顺序列出阶段，lessons 列出课时。新增课时可复制一条，改用唯一的 id 和新的正文路径。minutes 是建议分钟数，objectives 是目标，prerequisites 只能引用前面的课时。
+1. 双击 course.oicourse 进入课程编辑器，填写课程名称、学科和简介，单独选择课程图标。按 Ctrl+S 保存。课程 id 发布后保持不变，每次修订更新 version。
+2. 主清单只记录课程信息、阶段、课时目录与资源引用。课时公开内容在 lessons/课号.oilesson，讲师资料在 teaching/课号.oiteach。课时资料自动保存，目录修改按 Ctrl+S。
 3. 在 lessons/ 内编写 UTF-8 正文。sections 使用 type、title 和 path。也可用 body 直接填写正文，二选一。可用类型有 text、reading、dialogue、code、diagram。Markdown 文件按文本展示，代码不执行。
-4. exercises 是练习。choice 的 answer 从 0 开始计数，practice 等开放题用文本作答。自学版提供 explanation。导出学生版会移除练习的答案和解析，请另行核对正文。
-5. 音视频放入 media/。在对应课时的 media 数组中添加条目，例如 {"type":"audio","title":"朗读","path":"media/audio/intro.mp3"} 或 {"type":"video","title":"演示","path":"media/video/demo.mp4"}。可附 transcript 和 captions。单段媒体最多 32 MiB，含媒体编码的完整课程 JSON 最多 48 MiB。
-6. 保存文件，在学习工坊的「导入课程」中选择「当前项目」或选择整个目录。课程详情可导出 ZIP。ZIP 必须包含一份 .atlas-course.json 清单，其余文件使用相对路径。导入会创建本地副本，修改项目后需要重新导入。
+4. 在「练习与作业」编辑题目、答案和解析。题目保存在公开课时文件，答案和解析按题目标识保存在讲师文件。
+5. 图片、音频和视频放入 media/。在「页面编辑 → 内容块」的段落下选择插入类型，点选文件。拖动块左侧的六点手柄排序。在对应课时的 media 数组中添加条目，例如 {"type":"audio","title":"朗读","path":"media/audio/intro.mp3"} 或 {"type":"video","title":"演示","path":"media/video/demo.mp4"}。可附 transcript 和 captions。单段媒体最多 32 MiB，含媒体编码的完整课程 JSON 最多 48 MiB。
+6. 保存文件后，右键项目目录或 course.oicourse → 加密导出课件。也可在学习工坊导入整个项目，右键课程卡片导出。导出时填写教师端密码，进入本课教师端时需验证。留空时无需验证。保留项目原稿，修改后重新导出。
 
-7. 若清单含 workshopSamples 标记，media/samples/ 中的演示资源由插件离线提供。ZIP 包含实际文件。替换示例请改用 media/ 下的新路径，替换完毕可删除标记。
+7. 若清单含 workshopSamples 标记，media/samples/ 中的演示资源由插件离线提供。导出的课件内嵌实际媒体。替换示例请改用 media/ 下的新路径，替换完毕可删除标记。
+
+8. 在「本页讲师讲稿」填写讲稿，在「讲师资料」填写备课和录制脚本。讲师文件的 coverPath 可引用 teaching/covers/课号.svg。保留原项目供备课，未加密项目 ZIP 含完整讲师资料。对外分发时可导出学生版，或导出完整课件并设置教师端密码。
+
+9. 可选的公开资料放在 resources/ 下。在「课程信息 → 公开资料」逐行填写相对路径。独立作业单使用 resources/assignments/课号.md。仅填写学生可见的文件，保留完整练习工程目录。
 
 ## Authoring a course
 
-Edit the manifest to set the title, subject, version, stages and lessons. Keep IDs stable. A section has inline body text or a path to a UTF-8 file in lessons/. Put audio and video in media/ and reference their relative paths in each lesson. Choice answers use zero-based indices. Use Import course → Current project or choose the project folder. Export ZIP from the course details page. Reimport after editing the original project.
+Keep the main text public. The outline references lessons/<id>.oilesson and teaching/<id>.oiteach. The latter contains instructor notes and answers. An unencrypted project ZIP includes these private files. List public files under resources/ in Course information → Public resources. Right-click the saved manifest to export an encrypted course. The optional password controls teacher access. Leave it blank for unrestricted access.
 
-If the manifest contains workshopSamples, media samples are loaded from the local plugin. The ZIP contains the actual files under media/samples/. To replace a sample, use a different path in media/. Remove workshopSamples once all references have been replaced.
+Open course.oicourse in OpenIDEA to set the title, subject, version, stages and lessons. Keep IDs stable. A section has inline body text or a path to a UTF-8 file in lessons/. Put images, audio and video in media/. Insert them below a block in the page editor and drag the six dots to reorder. Choice answers use zero-based indices. Use Import course → Current project or choose the project folder. Export ZIP from the course details page. Reimport after editing the original project.
+
+If the manifest contains workshopSamples, media samples are loaded from the local plugin. The encrypted course embeds the actual files. To replace a sample, use a different path in media/. Remove workshopSamples once all references have been replaced.
 
 '''
 
 [[files]]
 path = "media/README.md"
 content = '''
-将音频和视频放到此目录，在课时的 media 中引用相对路径。
+将图片、音频和视频放到此目录。在页面编辑的内容块下方点选文件。
 Place media files here and reference their paths in the lesson.
 
 '''
@@ -110,7 +116,505 @@ Watch the first 20 seconds muted, then replay with sound. Seek to a moment and r
 '''
 
 [[files]]
-path = "course.atlas-course.json"
+path = "lessons/observe.oilesson"
+content = '''
+{{#if samplelang=zh}}
+{
+  "id": "observe",
+  "prerequisites": [],
+  "objectives": [
+    "区分观察与推断"
+  ],
+  "sections": [
+    {
+      "type": "reading",
+      "title": "案例",
+      "path": "lessons/01/01/01.md",
+      "key": "s1"
+    }
+  ],
+  "vocabulary": [],
+  "files": [],
+  "exercises": [
+    {
+      "type": "choice",
+      "prompt": "哪一项可以直接观察？",
+      "options": [
+        "有人加过冰",
+        "杯壁外有水珠"
+      ],
+      "key": "q1"
+    }
+  ],
+  "sources": [],
+  "media": []
+}
+{{/if}}
+{{#if samplelang=en}}
+{
+  "id": "observe",
+  "prerequisites": [],
+  "objectives": [
+    "Distinguish observations from inferences"
+  ],
+  "sections": [
+    {
+      "type": "reading",
+      "title": "Case study",
+      "path": "lessons/01/01/01.md",
+      "key": "s1"
+    }
+  ],
+  "vocabulary": [],
+  "files": [],
+  "exercises": [
+    {
+      "type": "choice",
+      "prompt": "Which statement is an observation?",
+      "options": [
+        "Somebody added ice",
+        "There are droplets on the glass"
+      ],
+      "key": "q1"
+    }
+  ],
+  "sources": [],
+  "media": []
+}
+{{/if}}
+'''
+
+[[files]]
+path = "teaching/observe.oiteach"
+content = '''
+{{#if samplelang=zh}}
+{
+  "id": "observe",
+  "speakerNotes": {},
+  "answers": {
+    "q1": {
+      "answer": 1,
+      "explanation": "水珠可见，加冰的过程并未被观察到。"
+    }
+  }
+}
+{{/if}}
+{{#if samplelang=en}}
+{
+  "id": "observe",
+  "speakerNotes": {},
+  "answers": {
+    "q1": {
+      "answer": 1,
+      "explanation": "The droplets are visible. Nobody saw the ice being added."
+    }
+  }
+}
+{{/if}}
+'''
+
+[[files]]
+path = "lessons/apply.oilesson"
+content = '''
+{{#if samplelang=zh}}
+{
+  "id": "apply",
+  "prerequisites": [
+    "observe"
+  ],
+  "objectives": [
+    "用事实支持一个判断"
+  ],
+  "sections": [
+    {
+      "type": "text",
+      "title": "实践",
+      "path": "lessons/01/02/01.md",
+      "key": "s1"
+    }
+  ],
+  "vocabulary": [],
+  "files": [],
+  "exercises": [
+    {
+      "type": "practice",
+      "prompt": "怎样验证你的解释？",
+      "key": "q1"
+    }
+  ],
+  "sources": [],
+  "media": []
+}
+{{/if}}
+{{#if samplelang=en}}
+{
+  "id": "apply",
+  "prerequisites": [
+    "observe"
+  ],
+  "objectives": [
+    "Support a judgment with evidence"
+  ],
+  "sections": [
+    {
+      "type": "text",
+      "title": "Practice",
+      "path": "lessons/01/02/01.md",
+      "key": "s1"
+    }
+  ],
+  "vocabulary": [],
+  "files": [],
+  "exercises": [
+    {
+      "type": "practice",
+      "prompt": "How could you test your explanation?",
+      "key": "q1"
+    }
+  ],
+  "sources": [],
+  "media": []
+}
+{{/if}}
+'''
+
+[[files]]
+path = "teaching/apply.oiteach"
+content = '''
+{{#if samplelang=zh}}
+{
+  "id": "apply",
+  "speakerNotes": {},
+  "answers": {
+    "q1": {
+      "answer": "地面湿了，可能下过雨，也可能是洒水车经过。可以看看屋檐外的树叶有没有水珠。",
+      "explanation": "寻找能区分两种解释的证据。"
+    }
+  }
+}
+{{/if}}
+{{#if samplelang=en}}
+{
+  "id": "apply",
+  "speakerNotes": {},
+  "answers": {
+    "q1": {
+      "answer": "A wet street could mean rain or a street cleaner. Check the leaves above the road for drops.",
+      "explanation": "Look for evidence that distinguishes the two explanations."
+    }
+  }
+}
+{{/if}}
+'''
+
+[[files]]
+path = "lessons/listen.oilesson"
+content = '''
+{{#if samplelang=zh}}
+{
+  "id": "listen",
+  "prerequisites": [],
+  "objectives": [
+    "听出两段声音的差异"
+  ],
+  "sections": [
+    {
+      "type": "text",
+      "title": "观察任务",
+      "path": "lessons/01/03/01.md",
+      "key": "s1"
+    }
+  ],
+  "vocabulary": [],
+  "files": [],
+  "exercises": [
+    {
+      "type": "practice",
+      "prompt": "写下两处时间点，比较你听到的声音。",
+      "key": "q1"
+    }
+  ],
+  "sources": [],
+  "media": [
+    {
+      "type": "audio",
+      "title": "音频演示 · 分段听辨",
+      "path": "media/samples/test.mp3"
+    }
+  ]
+}
+{{/if}}
+{{#if samplelang=en}}
+{
+  "id": "listen",
+  "prerequisites": [],
+  "objectives": [
+    "Identify differences between two passages"
+  ],
+  "sections": [
+    {
+      "type": "text",
+      "title": "Activity",
+      "path": "lessons/01/03/01.md",
+      "key": "s1"
+    }
+  ],
+  "vocabulary": [],
+  "files": [],
+  "exercises": [
+    {
+      "type": "practice",
+      "prompt": "Compare what you hear at two timestamps.",
+      "key": "q1"
+    }
+  ],
+  "sources": [],
+  "media": [
+    {
+      "type": "audio",
+      "title": "Audio · Listen in sections",
+      "path": "media/samples/test.mp3"
+    }
+  ]
+}
+{{/if}}
+'''
+
+[[files]]
+path = "teaching/listen.oiteach"
+content = '''
+{{#if samplelang=zh}}
+{
+  "id": "listen",
+  "speakerNotes": {},
+  "answers": {
+    "q1": {
+      "answer": "分别记下时间和听到的声音，再指出一处相同点或不同点。",
+      "explanation": "对照时间点重播，检查记录是否准确。"
+    }
+  }
+}
+{{/if}}
+{{#if samplelang=en}}
+{
+  "id": "listen",
+  "speakerNotes": {},
+  "answers": {
+    "q1": {
+      "answer": "Note each timestamp and sound, then give one similarity or difference.",
+      "explanation": "Replay at the noted times to check your observations."
+    }
+  }
+}
+{{/if}}
+'''
+
+[[files]]
+path = "lessons/watch.oilesson"
+content = '''
+{{#if samplelang=zh}}
+{
+  "id": "watch",
+  "prerequisites": [],
+  "objectives": [
+    "用具体细节描述画面"
+  ],
+  "sections": [
+    {
+      "type": "text",
+      "title": "观察任务",
+      "path": "lessons/01/04/01.md",
+      "key": "s1"
+    }
+  ],
+  "vocabulary": [],
+  "files": [],
+  "exercises": [
+    {
+      "type": "practice",
+      "prompt": "描述两个画面中可以直接看见的细节。",
+      "key": "q1"
+    }
+  ],
+  "sources": [],
+  "media": [
+    {
+      "type": "video",
+      "title": "视频演示一 · 观察画面",
+      "path": "media/samples/test1.mp4"
+    }
+  ]
+}
+{{/if}}
+{{#if samplelang=en}}
+{
+  "id": "watch",
+  "prerequisites": [],
+  "objectives": [
+    "Describe a scene with specific details"
+  ],
+  "sections": [
+    {
+      "type": "text",
+      "title": "Activity",
+      "path": "lessons/01/04/01.md",
+      "key": "s1"
+    }
+  ],
+  "vocabulary": [],
+  "files": [],
+  "exercises": [
+    {
+      "type": "practice",
+      "prompt": "Describe visible details in both frames.",
+      "key": "q1"
+    }
+  ],
+  "sources": [],
+  "media": [
+    {
+      "type": "video",
+      "title": "Video 1 · Observe a scene",
+      "path": "media/samples/test1.mp4"
+    }
+  ]
+}
+{{/if}}
+'''
+
+[[files]]
+path = "teaching/watch.oiteach"
+content = '''
+{{#if samplelang=zh}}
+{
+  "id": "watch",
+  "speakerNotes": {},
+  "answers": {
+    "q1": {
+      "answer": "按时间分别记录画面中的物体或颜色，避免猜测原因。",
+      "explanation": "对照时间点重播，检查记录是否准确。"
+    }
+  }
+}
+{{/if}}
+{{#if samplelang=en}}
+{
+  "id": "watch",
+  "speakerNotes": {},
+  "answers": {
+    "q1": {
+      "answer": "List visible objects or colors at each time without guessing causes.",
+      "explanation": "Replay at the noted times to check your observations."
+    }
+  }
+}
+{{/if}}
+'''
+
+[[files]]
+path = "lessons/compare.oilesson"
+content = '''
+{{#if samplelang=zh}}
+{
+  "id": "compare",
+  "prerequisites": [],
+  "objectives": [
+    "比较有声与静音观看的体验"
+  ],
+  "sections": [
+    {
+      "type": "text",
+      "title": "观察任务",
+      "path": "lessons/01/05/01.md",
+      "key": "s1"
+    }
+  ],
+  "vocabulary": [],
+  "files": [],
+  "exercises": [
+    {
+      "type": "practice",
+      "prompt": "选择一个时间点，分别写下看到和听到的内容。",
+      "key": "q1"
+    }
+  ],
+  "sources": [],
+  "media": [
+    {
+      "type": "video",
+      "title": "视频演示二 · 声画对照",
+      "path": "media/samples/test2.mp4"
+    }
+  ]
+}
+{{/if}}
+{{#if samplelang=en}}
+{
+  "id": "compare",
+  "prerequisites": [],
+  "objectives": [
+    "Compare viewing with and without sound"
+  ],
+  "sections": [
+    {
+      "type": "text",
+      "title": "Activity",
+      "path": "lessons/01/05/01.md",
+      "key": "s1"
+    }
+  ],
+  "vocabulary": [],
+  "files": [],
+  "exercises": [
+    {
+      "type": "practice",
+      "prompt": "At one timestamp, describe what you see and hear.",
+      "key": "q1"
+    }
+  ],
+  "sources": [],
+  "media": [
+    {
+      "type": "video",
+      "title": "Video 2 · Compare sound and image",
+      "path": "media/samples/test2.mp4"
+    }
+  ]
+}
+{{/if}}
+'''
+
+[[files]]
+path = "teaching/compare.oiteach"
+content = '''
+{{#if samplelang=zh}}
+{
+  "id": "compare",
+  "speakerNotes": {},
+  "answers": {
+    "q1": {
+      "answer": "用时间、画面、声音三项记录结果，再说明声音是否改变了你的理解。",
+      "explanation": "对照时间点重播，检查记录是否准确。"
+    }
+  }
+}
+{{/if}}
+{{#if samplelang=en}}
+{
+  "id": "compare",
+  "speakerNotes": {},
+  "answers": {
+    "q1": {
+      "answer": "Record the time, image and sound, then explain whether the audio changed your interpretation.",
+      "explanation": "Replay at the noted times to check your observations."
+    }
+  }
+}
+{{/if}}
+'''
+
+[[files]]
+path = "course.oicourse"
 content = '''
 {{#if samplelang=zh}}
 {
@@ -121,6 +625,9 @@ content = '''
   "subject": "{{#if subject!=}}{{subject|json}}{{/if}}{{#if subject=}}通识{{/if}}",
   "title": "{{name|json}}",
   "description": "填写课程简介、目标和适合的学习者。",
+  "icon": "book",
+  "workshopSamples": true,
+  "projectVersion": 2,
   "stages": [
     {
       "id": "basics",
@@ -130,170 +637,40 @@ content = '''
           "id": "observe",
           "title": "观察与判断",
           "minutes": 15,
-          "prerequisites": [],
-          "objectives": [
-            "区分观察与推断"
-          ],
-          "sections": [
-            {
-              "type": "reading",
-              "title": "案例",
-              "path": "lessons/01/01/01.md"
-            }
-          ],
-          "vocabulary": [],
-          "files": [],
-          "exercises": [
-            {
-              "type": "choice",
-              "prompt": "哪一项可以直接观察？",
-              "options": [
-                "有人加过冰",
-                "杯壁外有水珠"
-              ],
-              "answer": 1,
-              "explanation": "水珠可见，加冰的过程并未被观察到。"
-            }
-          ],
-          "sources": [],
-          "media": []
+          "lessonPath": "lessons/observe.oilesson",
+          "teachingPath": "teaching/observe.oiteach"
         },
         {
           "id": "apply",
           "title": "试一试",
           "minutes": 10,
-          "prerequisites": [
-            "observe"
-          ],
-          "objectives": [
-            "用事实支持一个判断"
-          ],
-          "sections": [
-            {
-              "type": "text",
-              "title": "实践",
-              "path": "lessons/01/02/01.md"
-            }
-          ],
-          "vocabulary": [],
-          "files": [],
-          "exercises": [
-            {
-              "type": "practice",
-              "prompt": "怎样验证你的解释？",
-              "answer": "地面湿了，可能下过雨，也可能是洒水车经过。可以看看屋檐外的树叶有没有水珠。",
-              "explanation": "寻找能区分两种解释的证据。"
-            }
-          ],
-          "sources": [],
-          "media": []
+          "lessonPath": "lessons/apply.oilesson",
+          "teachingPath": "teaching/apply.oiteach"
         },
         {
           "id": "listen",
           "title": "音频演示 · 分段听辨",
           "minutes": 5,
-          "prerequisites": [],
-          "objectives": [
-            "听出两段声音的差异"
-          ],
-          "sections": [
-            {
-              "type": "text",
-              "title": "观察任务",
-              "path": "lessons/01/03/01.md"
-            }
-          ],
-          "vocabulary": [],
-          "files": [],
-          "exercises": [
-            {
-              "type": "practice",
-              "prompt": "写下两处时间点，比较你听到的声音。",
-              "answer": "分别记下时间和听到的声音，再指出一处相同点或不同点。",
-              "explanation": "对照时间点重播，检查记录是否准确。"
-            }
-          ],
-          "sources": [],
-          "media": [
-            {
-              "type": "audio",
-              "title": "音频演示 · 分段听辨",
-              "path": "media/samples/test.mp3"
-            }
-          ]
+          "lessonPath": "lessons/listen.oilesson",
+          "teachingPath": "teaching/listen.oiteach"
         },
         {
           "id": "watch",
           "title": "视频演示一 · 观察画面",
           "minutes": 5,
-          "prerequisites": [],
-          "objectives": [
-            "用具体细节描述画面"
-          ],
-          "sections": [
-            {
-              "type": "text",
-              "title": "观察任务",
-              "path": "lessons/01/04/01.md"
-            }
-          ],
-          "vocabulary": [],
-          "files": [],
-          "exercises": [
-            {
-              "type": "practice",
-              "prompt": "描述两个画面中可以直接看见的细节。",
-              "answer": "按时间分别记录画面中的物体或颜色，避免猜测原因。",
-              "explanation": "对照时间点重播，检查记录是否准确。"
-            }
-          ],
-          "sources": [],
-          "media": [
-            {
-              "type": "video",
-              "title": "视频演示一 · 观察画面",
-              "path": "media/samples/test1.mp4"
-            }
-          ]
+          "lessonPath": "lessons/watch.oilesson",
+          "teachingPath": "teaching/watch.oiteach"
         },
         {
           "id": "compare",
           "title": "视频演示二 · 声画对照",
           "minutes": 5,
-          "prerequisites": [],
-          "objectives": [
-            "比较有声与静音观看的体验"
-          ],
-          "sections": [
-            {
-              "type": "text",
-              "title": "观察任务",
-              "path": "lessons/01/05/01.md"
-            }
-          ],
-          "vocabulary": [],
-          "files": [],
-          "exercises": [
-            {
-              "type": "practice",
-              "prompt": "选择一个时间点，分别写下看到和听到的内容。",
-              "answer": "用时间、画面、声音三项记录结果，再说明声音是否改变了你的理解。",
-              "explanation": "对照时间点重播，检查记录是否准确。"
-            }
-          ],
-          "sources": [],
-          "media": [
-            {
-              "type": "video",
-              "title": "视频演示二 · 声画对照",
-              "path": "media/samples/test2.mp4"
-            }
-          ]
+          "lessonPath": "lessons/compare.oilesson",
+          "teachingPath": "teaching/compare.oiteach"
         }
       ]
     }
-  ],
-  "workshopSamples": true
+  ]
 }
 {{/if}}
 {{#if samplelang=en}}
@@ -305,6 +682,9 @@ content = '''
   "subject": "{{#if subject!=}}{{subject|json}}{{/if}}{{#if subject=}}General{{/if}}",
   "title": "{{name|json}}",
   "description": "Describe the goals and intended learners.",
+  "icon": "book",
+  "workshopSamples": true,
+  "projectVersion": 2,
   "stages": [
     {
       "id": "basics",
@@ -314,170 +694,40 @@ content = '''
           "id": "observe",
           "title": "Observation and judgment",
           "minutes": 15,
-          "prerequisites": [],
-          "objectives": [
-            "Distinguish observations from inferences"
-          ],
-          "sections": [
-            {
-              "type": "reading",
-              "title": "Case study",
-              "path": "lessons/01/01/01.md"
-            }
-          ],
-          "vocabulary": [],
-          "files": [],
-          "exercises": [
-            {
-              "type": "choice",
-              "prompt": "Which statement is an observation?",
-              "options": [
-                "Somebody added ice",
-                "There are droplets on the glass"
-              ],
-              "answer": 1,
-              "explanation": "The droplets are visible. Nobody saw the ice being added."
-            }
-          ],
-          "sources": [],
-          "media": []
+          "lessonPath": "lessons/observe.oilesson",
+          "teachingPath": "teaching/observe.oiteach"
         },
         {
           "id": "apply",
           "title": "Try it",
           "minutes": 10,
-          "prerequisites": [
-            "observe"
-          ],
-          "objectives": [
-            "Support a judgment with evidence"
-          ],
-          "sections": [
-            {
-              "type": "text",
-              "title": "Practice",
-              "path": "lessons/01/02/01.md"
-            }
-          ],
-          "vocabulary": [],
-          "files": [],
-          "exercises": [
-            {
-              "type": "practice",
-              "prompt": "How could you test your explanation?",
-              "answer": "A wet street could mean rain or a street cleaner. Check the leaves above the road for drops.",
-              "explanation": "Look for evidence that distinguishes the two explanations."
-            }
-          ],
-          "sources": [],
-          "media": []
+          "lessonPath": "lessons/apply.oilesson",
+          "teachingPath": "teaching/apply.oiteach"
         },
         {
           "id": "listen",
           "title": "Audio · Listen in sections",
           "minutes": 5,
-          "prerequisites": [],
-          "objectives": [
-            "Identify differences between two passages"
-          ],
-          "sections": [
-            {
-              "type": "text",
-              "title": "Activity",
-              "path": "lessons/01/03/01.md"
-            }
-          ],
-          "vocabulary": [],
-          "files": [],
-          "exercises": [
-            {
-              "type": "practice",
-              "prompt": "Compare what you hear at two timestamps.",
-              "answer": "Note each timestamp and sound, then give one similarity or difference.",
-              "explanation": "Replay at the noted times to check your observations."
-            }
-          ],
-          "sources": [],
-          "media": [
-            {
-              "type": "audio",
-              "title": "Audio · Listen in sections",
-              "path": "media/samples/test.mp3"
-            }
-          ]
+          "lessonPath": "lessons/listen.oilesson",
+          "teachingPath": "teaching/listen.oiteach"
         },
         {
           "id": "watch",
           "title": "Video 1 · Observe a scene",
           "minutes": 5,
-          "prerequisites": [],
-          "objectives": [
-            "Describe a scene with specific details"
-          ],
-          "sections": [
-            {
-              "type": "text",
-              "title": "Activity",
-              "path": "lessons/01/04/01.md"
-            }
-          ],
-          "vocabulary": [],
-          "files": [],
-          "exercises": [
-            {
-              "type": "practice",
-              "prompt": "Describe visible details in both frames.",
-              "answer": "List visible objects or colors at each time without guessing causes.",
-              "explanation": "Replay at the noted times to check your observations."
-            }
-          ],
-          "sources": [],
-          "media": [
-            {
-              "type": "video",
-              "title": "Video 1 · Observe a scene",
-              "path": "media/samples/test1.mp4"
-            }
-          ]
+          "lessonPath": "lessons/watch.oilesson",
+          "teachingPath": "teaching/watch.oiteach"
         },
         {
           "id": "compare",
           "title": "Video 2 · Compare sound and image",
           "minutes": 5,
-          "prerequisites": [],
-          "objectives": [
-            "Compare viewing with and without sound"
-          ],
-          "sections": [
-            {
-              "type": "text",
-              "title": "Activity",
-              "path": "lessons/01/05/01.md"
-            }
-          ],
-          "vocabulary": [],
-          "files": [],
-          "exercises": [
-            {
-              "type": "practice",
-              "prompt": "At one timestamp, describe what you see and hear.",
-              "answer": "Record the time, image and sound, then explain whether the audio changed your interpretation.",
-              "explanation": "Replay at the noted times to check your observations."
-            }
-          ],
-          "sources": [],
-          "media": [
-            {
-              "type": "video",
-              "title": "Video 2 · Compare sound and image",
-              "path": "media/samples/test2.mp4"
-            }
-          ]
+          "lessonPath": "lessons/compare.oilesson",
+          "teachingPath": "teaching/compare.oiteach"
         }
       ]
     }
-  ],
-  "workshopSamples": true
+  ]
 }
 {{/if}}
 '''

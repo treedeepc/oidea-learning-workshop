@@ -1,4 +1,6 @@
 {
+  "Export encrypted course": "加密导出课件",
+  "Export course": "导出课件",
   "Learning Workshop": "学习工坊",
   "Study offline, teach in classrooms and create course ZIPs from OpenIDEA AI chat via MCP. Import any subject and share personal courses over LAN.": "离线自学，加入教室学习或授课，支持在 OpenIDEA 的 AI 对话中通过 MCP 制作 ZIP 课包。可导入任意学科课程并在局域网分享个人课包。",
   "Learning Workshop AI key": "学习工坊 AI 密钥",

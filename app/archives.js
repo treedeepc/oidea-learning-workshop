@@ -1,7 +1,10 @@
 import {ZipReader,ZipWriter,BlobReader,Uint8ArrayWriter,Uint8ArrayReader} from "@zip.js/zip.js/lib/zip-core-native.js";
+import {resourcePaths,resourceZip} from "./resources.js";
+import {expandProject,splitProject,fileLimit} from "./project-format.js";
 import {parseCourse,serializeCourse,path,readMedia} from "./atlas-course-format.js";
 import {manifestName,instructions,mediaGuide} from "./template.js";
 import {tr} from "./i18n.js";
+import {format,openCourse,sealCourse,envelopeLimit} from "./protection.js";
 import {sampleFiles,samplePath,fillSamples} from "./samples.js";
 
 const MiB=1024*1024, limit=48*MiB, maxEntries=4096;
@@ -13,7 +16,7 @@ function checkPath(p){
  if(p.split("/").some(s=>/[. ]$/.test(s)||/[<>|"*]/.test(s)||/^(?:con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\.|$)/i.test(s)))throw Error(tr("课包路径无效"));
  return p;
 }
-function bytes64(text){
+export function bytes64(text){
  const binary=atob(text);
  const out=new Uint8Array(binary.length);
  for(let i=0;i<binary.length;i++)out[i]=binary.charCodeAt(i);
@@ -46,34 +49,63 @@ export function projectFiles(source,{template=false}={}){
      delete m.base64;
    }
  }
- files.set(manifestName,encoder.encode(JSON.stringify(pkg,null,2)));
+ if(pkg.practiceArchive){
+   pkg.practicePath="resources/practice.zip";
+   files.set(pkg.practicePath,bytes64(pkg.practiceArchive));
+   delete pkg.practiceArchive;
+ }
+ const manifest=splitProject(pkg,(name,text)=>files.set(name,encoder.encode(text)));
+ files.set(manifestName,encoder.encode(JSON.stringify(manifest,null,2)));
  return files;
 }
-export async function exportZip(source){
- const files=projectFiles(source);
+const sealedFile="study.encrypted.json";
+export async function exportZip(source,password="",credential=null){
+ if(source.stages.some(g=>g.lessons.some(l=>l.media?.some(m=>!m.base64))))throw Error(tr("ZIP 需要完整的媒体文件，请导入课程目录后重试。"));
+ const envelope=await sealCourse(source,password,credential);
+ return zipFiles([[sealedFile,encoder.encode(JSON.stringify(envelope))]],envelopeLimit);
+}
+export async function sampleProjectZip(source){
+ return zipFiles(projectFiles(source));
+}
+export function projectDraft(course){
+ const files=new Map();
+ const manifest=splitProject(course,(name,text)=>files.set(name,encoder.encode(text)));
+ files.set(manifestName,encoder.encode(JSON.stringify(manifest,null,2)));
+ return zipFiles(files);
+}
+export function lessonFilesZip(files){
+ return zipFiles(files.map(f=>[checkPath(f.path),encoder.encode(f.content)]));
+}
+async function zipFiles(files,maximum=limit){
  const zip=new ZipWriter(new Uint8ArrayWriter(),opts);
  const seen=new Set();let size=0;
  for(const [name,content] of files){
    const id=name.toLowerCase();
    if(seen.has(id))throw Error(tr("课包有重名文件")+" "+name);
    seen.add(id);
-   if(seen.size>maxEntries||(size+=content.length)>limit)throw Error(tr("课包过大或文件过多"));
+   if(seen.size>maxEntries||(size+=content.length)>maximum)throw Error(tr("课包过大或文件过多"));
    await zip.add(name,new Uint8ArrayReader(content),{level:name.startsWith("media/")?0:5});
  }
  return zip.close();
 }
 
 function parseJson(text){
- try{return JSON.parse(text.replace(/^\uFEFF/,""));}catch{throw Error(tr("课程 JSON 格式错误"));}
+ try{return JSON.parse(text.replace(/^\uFEFF/,""));}catch{throw Error(tr("课程文件格式错误"));}
 }
 export function checkManifest(raw){
  if(raw?.format!=="atlas.course"||raw.schemaVersion!==1||!Array.isArray(raw.stages))throw Error(tr("需要 atlas.course 格式的 v1 课程包"));
  // Check structure and resource types before performing any referenced reads.
- const refs=[];
+ const refs=[],covers=[];
  for(const stage of raw.stages){
-   if(!Array.isArray(stage?.lessons))throw Error(tr("课程 JSON 格式错误"));
+   if(!Array.isArray(stage?.lessons))throw Error(tr("课程文件格式错误"));
    for(const lesson of stage.lessons){
-     if(!Array.isArray(lesson?.sections))throw Error(tr("课程 JSON 格式错误"));
+     if(!Array.isArray(lesson?.sections))throw Error(tr("课程文件格式错误"));
+     const teaching=lesson.teaching;
+     if(teaching?.coverPath!==undefined){
+       const file=checkPath(teaching.coverPath);
+       if(raw.edition==="student"||teaching.cover!==undefined||!/^teaching\/covers\/[^/.][^/]*\.svg$/.test(file))throw Error(tr("课包路径无效"));
+       covers.push([teaching,file]);
+     }
      for(const section of lesson.sections){
        if(section?.path===undefined)continue;
        const file=checkPath(section.path);
@@ -83,7 +115,7 @@ export function checkManifest(raw){
    }
  }
  const checked=parseCourse(raw);
- return {checked,refs};
+ return {checked,refs,covers,resources:resourcePaths(raw.resourceFiles)};
 }
 export async function fromProject(read,loadSample){
  let budget=limit, n=0;
@@ -95,10 +127,21 @@ export async function fromProject(read,loadSample){
    if(bytes.length>maximum||(budget-=bytes.length)<0)throw Error(tr("课包过大或文件过多"));
    return bytes;
  }
- const raw=parseJson(decoder.decode(await get(manifestName,limit)));
- const {checked,refs}=checkManifest(raw);
+ const manifest=parseJson(decoder.decode(await get(manifestName,limit)));
+ const raw=await expandProject(manifest,async name=>parseJson(decoder.decode(await get(name,fileLimit))));
+ if(raw?.practicePath!==undefined){
+   if(raw.practicePath!=="resources/practice.zip"||raw.resourceFiles!==undefined)throw Error(tr("练习资料包格式无效。"));
+   const archive=await get(raw.practicePath,12*MiB);
+   raw.practiceArchive=archive.toBase64?archive.toBase64():await readMedia(new Blob([archive]));
+ }
+ const {checked,refs,covers,resources}=checkManifest(raw);
  for(const [section,file] of refs)section.body=decoder.decode(await get(file,16384));
- const pkg=refs.length?parseCourse(raw):checked;
+ for(const [teaching,file] of covers)teaching.cover=decoder.decode(await get(file,1200000));
+ const pkg=refs.length||covers.length?parseCourse(raw):checked;
+ if(resources.length){
+   const archive=await resourceZip(resources,get);
+   pkg.practiceArchive=archive.toBase64?archive.toBase64():await readMedia(new Blob([archive]));
+ }
  if(raw.workshopSamples===true)await fillSamples(pkg,loadSample);
  let encoded=new Blob([JSON.stringify(pkg)]).size;
  if(encoded>limit)throw Error(tr("含媒体的课程超过 48 MiB"));
@@ -111,7 +154,7 @@ export async function fromProject(read,loadSample){
  serializeCourse(pkg);
  return pkg;
 }
-function sourceIndex(){
+function sourceIndex(zip=false){
  const files=new Map(), manifests=[], seen=new Set();
  return {
   add(name,read){
@@ -120,25 +163,36 @@ function sourceIndex(){
     if(seen.has(key))throw Error(tr("课包有重名文件")+" "+name);
     seen.add(key);
     files.set(name,read);
-    if(/\.atlas-course\.json$/i.test(name))manifests.push(name);
+    if(/\.oicourse$/i.test(name))manifests.push(name);
   },
-  load(loadSample){
-    if(manifests.length!==1)throw Error(tr("请提供一份且仅一份 .atlas-course.json 清单"));
+  async load(loadSample){
+    if(zip&&files.has(sealedFile)){
+      if(files.size!==1)throw Error(tr("课包加密格式无效或内容已损坏。"));
+      const box=parseJson(decoder.decode(await files.get(sealedFile)(envelopeLimit)));
+      if(box.format!==format)throw Error(tr("课包加密格式无效或内容已损坏。"));
+      return openCourse(box);
+    }
+    if(manifests.length!==1)throw Error(tr("请提供一份且仅一份 .oicourse 课程清单。"));
     const root=manifests[0], prefix=root.slice(0,root.lastIndexOf("/")+1);
     return fromProject((name,max)=>files.get(name===manifestName?root:prefix+name)?.(max),loadSample);
   }
  };
 }
 async function zipCourse(file){
- if(file.size>52*MiB)throw Error(tr("课包过大或文件过多"));
- const index=sourceIndex(), zip=new ZipReader(new BlobReader(file),opts);
+ if(file.size>envelopeLimit+MiB)throw Error(tr("课包过大或文件过多"));
+ const index=sourceIndex(true), zip=new ZipReader(new BlobReader(file),opts);
  try{
    let size=0,count=0;
    for await(const entry of zip.getEntriesGenerator()){
-     if(++count>maxEntries||!Number.isSafeInteger(entry.uncompressedSize)||(size+=entry.uncompressedSize)>limit)throw Error(tr("课包过大或文件过多"));
+     const maximum=entry.filename===sealedFile?envelopeLimit:limit;
+     if(++count>maxEntries||!Number.isSafeInteger(entry.uncompressedSize)||(size+=entry.uncompressedSize)>maximum)throw Error(tr("课包过大或文件过多"));
      if(entry.encrypted||entry.symlink)throw Error(tr("不支持加密文件或符号链接"));
-     if(entry.directory){checkPath(entry.filename.replace(/\/$/,""));continue;}
-     index.add(entry.filename,async max=>{
+     // Some Windows ZIP creators store folder separators as backslashes.
+     const name=entry.filename.replaceAll("\\","/");
+     if(entry.directory||name.endsWith("/")){checkPath(name.slice(0,-1));continue;}
+     checkPath(name);
+     if(name.split("/").some(p=>[".git",".openidea","__MACOSX"].includes(p)))continue;
+     index.add(name,async max=>{
        if(entry.uncompressedSize>max)throw Error(tr("课包过大或文件过多"));
        const out=new Uint8Array(entry.uncompressedSize);let offset=0;
        await entry.getData(new WritableStream({write(chunk){
@@ -155,9 +209,11 @@ async function zipCourse(file){
 export async function importFiles(files,loadSample){
  if(!Array.isArray(files)){
    if(/\.zip$/i.test(files.name))return zipCourse(files);
+   if(!/\.oicourse$/i.test(files.name))throw Error(tr("请选择 .oicourse 文件或 ZIP 课包。"));
    if(files.size>limit)throw Error(tr("课包过大或文件过多"));
    const raw=parseJson(await files.text());
-   if(raw?.stages?.some?.(g=>g?.lessons?.some?.(l=>l?.sections?.some?.(s=>s.path))))throw Error(tr("这份清单引用了外部正文，请导入整个课程目录或 ZIP。"));
+   if(raw?.projectVersion!==undefined||raw?.practicePath||raw?.stages?.some?.(g=>g?.lessons?.some?.(l=>l?.sections?.some?.(s=>s.path))))throw Error(tr("这份清单引用了外部正文，请导入整个课程目录或 ZIP。"));
+   if(resourcePaths(raw?.resourceFiles).length||raw?.stages?.some?.(g=>g?.lessons?.some?.(l=>l.teaching?.coverPath!==undefined)))throw Error(tr("清单引用了外部资料，请导入整个课程目录或 ZIP。"));
    return parseCourse(raw);
  }
  const index=sourceIndex();

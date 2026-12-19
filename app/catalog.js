@@ -11,7 +11,7 @@ import {demoVoice,demoVideo} from "./demo-media.js";
 const section=(title,body,type="text")=>({title,body,type});
 const task=(type,prompt,answer,explanation)=>({type,prompt,answer,explanation});
 const quiz=(prompt,yes,no,explanation,index)=>({type:"choice",prompt,answer:index%2,options:index%2?[no,yes]:[yes,no],explanation});
-const book=(track,title,description)=>({format:"atlas.course",schemaVersion:1,id:"treedeep."+track,version:"1.0.0",subject:track==="rust"?"Rust":"英语",title,description,stages:[]});
+const book=(track,title,description)=>({format:"atlas.course",schemaVersion:1,id:"treedeep."+track,version:"1.0.0",icon:track==="rust"?"code":"language",subject:track==="rust"?"Rust":"英语",title,description,stages:[]});
 function prior(track) {
  return [...legacyCourse(track).notes.values()].map(({lesson:l,summary,source,items:[a,b],stage},i)=>({
   id:track+"-base-"+(i+1),stage,title:a.subject,sample:l.sample,meaning:summary,rule:a.detail,tip:b.detail,

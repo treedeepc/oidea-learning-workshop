@@ -1,6 +1,16 @@
 import {tr,locale} from "./i18n.js";
 const ns="http://www.w3.org/2000/svg";
 const paths={
+ grip:"M9 5h.2M15 5h.2M9 12h.2M15 12h.2M9 19h.2M15 19h.2",
+ moveUp:"M5 15L12 8L19 15",
+ moveDown:"M5 9L12 16L19 9",
+ image:"M3 4H21V20H3ZM3 16L9 10L15 16L18 13L21 16M15 8a1 1 0 1 0 2 0a1 1 0 1 0-2 0",
+ audio:"M9 17V5L20 3V15M9 17a3 3 0 1 1-6 0a3 3 0 1 1 6 0M20 15a3 3 0 1 1-6 0a3 3 0 1 1 6 0",
+ video:"M2 6H15V18H2ZM15 10L22 6V18L15 14",
+ more:"M5 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2M12 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2M19 11a1 1 0 1 0 0 2 1 1 0 0 0 0-2",
+ archive:"M3 4H21V8H3ZM5 8V20H19V8M10 12H14",
+ restore:"M4 11V20H20V11M12 15V3M7 8L12 3L17 8",
+ trash:"M3 6H21M9 6V3H15V6M5 6L6 21H18L19 6M10 10V17M14 10V17",
  play:"M6 4L20 12L6 20Z",
  pause:"M8 5V19M16 5V19",
  volume:"M3 9H6L11 5V19L6 15H3ZM15 9Q18 12 15 15M18 6Q24 12 18 18",
@@ -54,9 +64,11 @@ export function input(p,name,placeholder="",value="",type="text"){
 export function details(p,title,cls=""){
  const d=el(p,"details",cls);el(d,"summary","",title);return d;
 }
-export function dlg(title,cls=""){
+export function dlg(title,cls="",{showClose=true}={}){
  const d=el(document.body,"dialog",cls);const bar=row(d,"split");el(bar,"h2","",title);
- btn(bar,tr("关闭"),()=>d.close(),"plain");const body=el(d,"div","dialog-body");
+ d.setAttribute("aria-label",title);
+ if(showClose)btn(bar,tr("关闭"),()=>d.close(),"plain");
+ const body=el(d,"div","dialog-body");
  el(d,"p","result").setAttribute("role","status");d.addEventListener("close",()=>d.remove());d.showModal();
  return {d,body};
 }

@@ -4,11 +4,13 @@
   "type": "module",
   "dependencies": {
     "@noble/hashes": "1.8.0",
-    "@zip.js/zip.js": "^2.27.0"
+    "@zip.js/zip.js": "^2.27.0",
+    "lucide": "1.94.0",
+    "marked": "18.4.2"
   },
   "scripts": {
     "build": "bun tools/build.mjs",
-    "test": "node tools/generator.mjs --check && node tests/archives.mjs && node tools/export.mjs && cargo test --locked && node tests/mcp.mjs && cargo build --locked --manifest-path server/Cargo.toml && node tests/relay.mjs",
-    "test:ui": "node tests/editor.mjs && node tests/player.mjs && node tests/course-ui.mjs && node tests/edge.mjs && node tests/locale.mjs && node tests/offline.mjs && node tests/personal.mjs"
+    "test": "node tools/generator.mjs --check && node tests/archives.mjs && node tests/resources.mjs && node tools/export.mjs && cargo test --locked && node tests/mcp.mjs && cargo build --locked --manifest-path server/Cargo.toml && node tests/relay.mjs",
+    "test:ui": "node tests/markdown.mjs && node tests/split.mjs && node tests/editor.mjs && node tests/editor-export.mjs && node tests/blocks.mjs && node tests/player.mjs && node tests/course-ui.mjs && node tests/protection.mjs && node tests/course-menu.mjs && node tests/edge.mjs && node tests/locale.mjs && node tests/offline.mjs && node tests/personal.mjs"
   }
 }

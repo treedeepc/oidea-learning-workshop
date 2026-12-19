@@ -16,9 +16,9 @@ async function offline(){
 try{
  const a=await offline(),b=await offline();
  await click(a,"导入课程");
- const sample=JSON.parse(readFileSync("docs/english.atlas-course.json","utf8"));
+ const sample=JSON.parse(readFileSync("docs/english.oicourse","utf8"));
  sample.title="我的摄影笔记";sample.subject="摄影";
- await a.locator("dialog input[type=file]").first().setInputFiles({name:"test.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(sample))});
+ await a.locator("dialog input[type=file]").first().setInputFiles({name:"test.oicourse",mimeType:"application/octet-stream",buffer:Buffer.from(JSON.stringify(sample))});
  await click(a,"局域网分享");
  const offer=await a.getByLabel("邀请信息",{exact:true}).inputValue();
  await click(b,"我的课程");await click(b,"局域网接收");

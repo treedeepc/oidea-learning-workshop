@@ -2,6 +2,7 @@ import {readFileSync} from "node:fs";
 import assert from "node:assert/strict";
 import {starter} from "../app/template.js";
 import {projectFiles} from "../app/archives.js";
+import {expandProject} from "../app/project-format.js";
 import {manifestName} from "../app/template.js";
 const {chromium}=await import(process.env.ATLAS_PLAYWRIGHT_MODULE||"playwright");
 const browser=await chromium.launch({headless:true,channel:process.env.ATLAS_CHANNEL});
@@ -13,6 +14,11 @@ try{
  const click=name=>p.getByRole("button",{name,exact:true}).first().click();
  const label=name=>p.getByLabel(name,{exact:true}).first();
  const tab=n=>p.locator(".editor-tabs button").nth(n).click();
+ const checkAddPosition=async()=>{
+   const add=p.getByRole("button",{name:"添加段落",exact:true});
+   const last=await p.locator(".editor-list .editor-item").last().boundingBox();
+   assert.ok((await add.boundingBox()).y>=last.y+last.height,"添加段落应位于最后一段下方");
+ };
  const size=async width=>{
    await p.setViewportSize({width,height:890});
    const overflow=await p.evaluate(()=>[document.documentElement,...document.querySelectorAll(".editor-body,.editor-pane,.editor-item,.editor-tabs,.editor-toolbar,.editor-fields,.editor-outline,.player-controls")].filter(el=>el.scrollWidth>el.clientWidth+1).map(el=>el.className));
@@ -21,11 +27,24 @@ try{
  await goto("study");
  await click("切换教师端");await click("编辑");
  assert.equal(await p.locator("dialog").count(),0);
+ await click("选择图标");
+ assert.equal(await p.locator(".icon-grid button").count(),160);
+ await p.screenshot({path:"target/icon-library.png"});
+ await p.getByLabel("搜索图标",{exact:true}).fill("相机");
+ await click("相机");
+ await label("学科").fill("视觉艺术与摄影");
+ assert.equal(await p.locator(".icon-picker .course-badge").getAttribute("data-icon"),"camera");
  await p.screenshot({path:"target/editor.png"});
  await label("课程名称").fill("实验课程");
  await click("添加阶段");await label("阶段名").fill("实践");
  await p.getByRole("button",{name:"添加课时",exact:true}).last().click();await label("课时名").fill("课后复习");
+ await checkAddPosition();
  await click("添加段落");await p.getByLabel("内容",{exact:true}).last().fill("阅读案例。");
+ await checkAddPosition();
+ await p.screenshot({path:"target/editor-sections.png"});
+ const draft=p.waitForEvent("download");await click("导出草稿");
+ assert.equal((await draft).suggestedFilename(),"draft.oicourse");
+ await size(360);await checkAddPosition();await size(1250);
  await tab(2);await click("添加选择题");
  await label("题干").fill("选谁？");await label("选项 1").fill("甲");await label("选项 2").fill("乙");
  await label("正确选项").selectOption("1");await label("解析").fill("第二项");
@@ -38,6 +57,8 @@ try{
  await label("媒体标题").fill("朗读示范");
  await click("保存并预览");await p.waitForSelector(".course-list");
  await click("编辑课程");assert.equal(await label("课程名称").inputValue(),"实验课程");
+ assert.equal(await label("学科").inputValue(),"视觉艺术与摄影");
+ assert.equal(await p.locator(".icon-picker .course-badge").getAttribute("data-icon"),"camera");
  await p.locator(".editor-group").last().locator("summary").click();
  await p.getByText("课后复习",{exact:true}).click();await tab(1);
  assert.equal(await label("媒体标题").inputValue(),"朗读示范");
@@ -45,7 +66,9 @@ try{
  await label("课时名").fill("不要保留");await click("返回");await click("放弃修改");
  await p.waitForSelector(".course-list");
  console.log("PASS page editing, sections, media, questions, responsive layout, copy, save and discard");
- const raw=JSON.parse(new TextDecoder().decode(projectFiles(starter(),{template:true}).get(manifestName)));
+ const files=projectFiles(starter(),{template:true});
+ const load=name=>JSON.parse(new TextDecoder().decode(files.get(name)));
+ const raw=await expandProject(load(manifestName),load); // Legacy single-manifest editor regression.
  raw.custom={tag:"metadata",preserve:true};
  const audio=readFileSync("docs/media/walk.wav").toString("base64");
  await p.addInitScript(({raw,audio})=>{
@@ -60,6 +83,7 @@ try{
        const {requestId,op,path,text,original,offset}=JSON.parse(rawMessage);
        const send=(data,error)=>queueMicrotask(()=>reply({requestId,data,error}));
        const source=window.files[path]??null;
+       if(op==="take-export")return send(false);
        if(op==="read-lesson")return send({text:source});
        if(op==="save-lesson"){
          if(original!==source)return send(null,"课文已在其他位置修改，请复制草稿后重新读取");
@@ -89,6 +113,7 @@ try{
  const body=label("课文内容");
  const path=raw.stages[0].lessons[0].sections[0].path;
  assert.equal(await body.inputValue(),"第一行\n第二行");
+ await checkAddPosition();
  await body.fill("第一行\n写回文件");
  await tab(1);await tab(0);
  assert.equal(await body.inputValue(),"第一行\n写回文件");

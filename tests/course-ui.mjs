@@ -65,12 +65,14 @@ try{
  await playSamples("zh");
  console.log("PASS spacing, ZIP download, reimport and playback of all three sample files");
  await p.addInitScript(files=>{
+  if(location.pathname.endsWith("/export.html"))return;
   const store=new Map();let reply;
   window.openidea={onMessage(f){reply=f},postMessage(raw){
    const {requestId,op,key,value,path,offset}=JSON.parse(raw);
    let data;
    if(op==="get")data=store.get(key);
    else if(op==="put")store.set(key,value);
+   else if(op==="open-export"){window.opened=JSON.parse(raw);window.catalog=[...store];data=true;}
    else if(op==="read-course"){
     const v=atob(files[path]);data={size:v.length,data:btoa(v.slice(offset,offset+180))};
    }else throw Error(op);
@@ -83,7 +85,9 @@ try{
  await p.screenshot({path:"target/package-guide.png",fullPage:true});
  await p.locator(".guide-steps summary").first().click();
  const sample=JSON.parse(await p.locator(".guide-steps pre").first().textContent());
- assert.equal(sample.sections[0].path,"lessons/01/01/01.md");
+ assert.equal(sample.lessonPath,"lessons/observe.oilesson");
+ assert.equal(sample.teachingPath,"teaching/observe.oiteach");
+ assert.ok(!sample.sections&&!sample.exercises);
  await p.setViewportSize({width:360,height:780});
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
  await p.setViewportSize({width:1140,height:790});
@@ -91,7 +95,14 @@ try{
  await p.locator("dialog").screenshot({path:"target/import-project.png"});
  await click("当前项目");await p.waitForSelector(".course-list");
  await playSamples("en");
- await click("导出课程"); await p.getByLabel("导出内容").selectOption("student");
+ await click("导出课程");
+ assert.equal(await p.locator("dialog[open]").count(),0);
+ await p.addInitScript(({key,owner,entries})=>{
+   const store=new Map(entries);let reply;
+   window.openidea={onMessage(f){reply=f},postMessage(raw){const {op,key,requestId}=JSON.parse(raw);if(op!=="get")throw Error(op);reply({requestId,data:store.get(key)});},tab:{get:async()=>({key,params:owner}),close:async()=>window.closedTab=true},async saveFile({data,name}){window.archive=data;return name;}};
+ },await p.evaluate(()=>({...window.opened,entries:window.catalog})));
+ await p.goto(new URL("../web/export.html",import.meta.url).href);
+ await p.getByLabel("导出内容").selectOption("student");
  await click("导出 ZIP");await p.waitForFunction(()=>window.archive instanceof Uint8Array);
  const bytes=await p.evaluate(()=>window.archive.slice(0,4).join(","));
  assert.equal(bytes,"80,75,3,4");
@@ -103,6 +114,7 @@ try{
  const copy=await importFiles(new File([readFileSync(await (await zipDownload).path())],"student.zip"));
  assert.equal(copy.edition,"student");
  assert.equal(copy.stages[0].lessons[0].exercises[0].answer,undefined);
+ await p.waitForFunction(()=>window.closedTab);
  assert.deepEqual(errors,[]);
  console.log("PASS mock project reader and binary host save, student answers excluded");
  const svg=readFileSync("web/toolwindow-icon.svg","utf8"),icon=readFileSync("web/icon.svg","utf8");

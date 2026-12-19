@@ -277,7 +277,7 @@ dependencies = [
 
 [[package]]
 name = "openidea-plugin-treedeep-study"
-version = "0.1.0"
+version = "0.1.8"
 dependencies = [
  "base64",
  "openidea-plugin",

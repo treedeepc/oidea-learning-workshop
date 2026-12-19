@@ -25,7 +25,7 @@ try{
  await p.getByLabel("Default relay URL").waitFor();
  await click("Close");await click("Create classroom");
  await p.getByLabel("Teacher creation key").waitFor();
- await click("Close");await click("Course project guide");await p.getByText("course.atlas-course.json",{exact:true}).waitFor();
+ await click("Close");await click("Course project guide");await p.getByText("course.oicourse",{exact:true}).waitFor();
  assert.equal(await p.locator(".guide-steps li").count(),5);
  assert.doesNotMatch(await p.locator(".package-guide").textContent(),/[\u4e00-\u9fff]/);
  await click("Teacher dashboard");await click("Edit");await p.getByLabel("Course title").waitFor();

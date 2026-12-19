@@ -1,6 +1,6 @@
 id = "treedeep.study"
 name = "Learning Workshop"
-version = "0.1.0"
+version = "0.1.8"
 description = "Study offline, teach in classrooms and create course ZIPs from OpenIDEA AI chat via MCP. Import any subject and share personal courses over LAN."
 description-file = "docs/plugin-overview.md"
 change-notes-file = "CHANGELOG.md"
@@ -19,6 +19,17 @@ optional = ["net:ask","secrets","project.read","project.write"]
 [[contributes.projectGenerators]]
 path = "generators/course.toml"
 
+[[contributes.commands]]
+id = "export-course"
+title = "Export encrypted course"
+category = "Learning Workshop"
+hidden = true
+
+[[contributes.menus]]
+menu = "projectView.context"
+command = "export-course"
+when = "resourceSelectionCount == 1 && (resourceIsDir || resourceExtname == .oicourse)"
+
 [[contributes.views]]
 id = "study"
 title = "Learning Workshop"
@@ -26,13 +37,18 @@ icon = "web/toolwindow-icon.svg"
 location = "right"
 web = "web/study.html"
 
+[[contributes.webTabs]]
+id = "course-export"
+title = "Export course"
+web = "web/export.html"
+restorable = false
+
 [[contributes.customEditors]]
 id = "course-manifest"
 title = "Page editor"
-patterns = ["course.atlas-course.json"]
+patterns = ["*.oicourse"]
 priority = "default"
-layout = "tabs"
-defaultTab = true
+layout = "tab"
 web = "web/manifest.html"
 
 [[contributes.secrets]]
@@ -50,7 +66,7 @@ destructive = false
 
 [[contributes.mcpTools]]
 name = "course_outline"
-description = "Read the current project's course.atlas-course.json outline to plan lessons or answer questions. 读取课程目录和课时 ID。No notes, answers or credentials."
+description = "Read the current project's course.oicourse outline to plan lessons or answer questions. 读取课程目录和课时 ID。No notes, answers or credentials."
 inputSchema = "src/mcp/course_outline.json"
 readOnly = true
 destructive = false

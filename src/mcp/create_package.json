@@ -12,6 +12,11 @@
       "minLength": 1,
       "maxLength": 100
     },
+    "icon": {
+      "type": "string",
+      "description": "Optional built-in icon key, for example book, school, camera, chart, code, building, bolt or globe.",
+      "pattern": "^[a-z][a-z0-9-]{0,31}$"
+    },
     "subject": {
       "type": "string",
       "minLength": 1,
@@ -180,6 +185,7 @@
                       "type": {
                         "type": "string",
                         "enum": [
+                          "image",
                           "audio",
                           "video"
                         ]

@@ -40,7 +40,7 @@ await api("rotate",teacher);
 const second=await api("list",teacher);
 learner.invite=second.invite;
 const publish=async track=>{
- const course=parseCourse(readFileSync("docs/"+track+".atlas-course.json","utf8"));
+ const course=parseCourse(readFileSync("docs/"+track+".oicourse","utf8"));
  const data=JSON.stringify(studentCopy(course)), hash=digest(data);
  const p={...teacher,hash,part:0,data,ends:initial.now+600};
  for(const op of ["upload","probe","publish","withdraw"])await api(op,{...p,...learner},true);

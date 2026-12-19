@@ -3,16 +3,72 @@ mod mcp;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use openidea_plugin::{
     Error, HttpRequest, Invocation, Plugin, host, register_plugin,
-    views::{View, ViewEvent, Viewport, Views},
+    views::{View, ViewEvent, Viewport, Views, WebTab},
 };
 use serde_json::{Value, json};
 use url::Url;
 
+const MANIFEST: &str = "course.oicourse";
+
+fn manifest_name(path: &str) -> Option<&str> {
+    let name = path.rsplit('/').next()?;
+    if name.len() > ".oicourse".len()
+        && name.to_ascii_lowercase().ends_with(".oicourse")
+        && !name.contains([':', '\\', '\0'])
+    {
+        Some(name)
+    } else {
+        None
+    }
+}
+
 #[derive(Default)]
 pub struct Study {
     pending_file: Option<(String, String, Vec<u8>, usize)>,
+    pending_export: Option<(String, String)>,
 }
 
+fn course_folder(root: &str, selection: &str) -> Result<String, Error> {
+    let root = root.replace('\\', "/");
+    let root = root.trim_end_matches('/');
+    let selected = selection.replace('\\', "/");
+    let selected = selected.trim_end_matches('/');
+    let folder = if manifest_name(selected).is_some() {
+        selected.rsplit_once('/').map_or(selected, |(dir, _)| dir)
+    } else {
+        selected
+    };
+    let relative = folder
+        .strip_prefix(root)
+        .ok_or_else(|| fail("请选择项目内的课程目录或清单"))?;
+    if !relative.is_empty()
+        && (!relative.starts_with('/')
+            || relative[1..].split('/').any(|s| {
+                s.is_empty()
+                    || matches!(s, "." | "..")
+                    || s.contains([':', '\0'])
+                    || s.ends_with([' ', '.'])
+            }))
+    {
+        return Err(fail("请选择项目内的课程目录或清单"));
+    }
+    Ok(folder.to_owned())
+}
+
+fn is_lesson_record(path: &str) -> bool {
+    [("lessons/", ".oilesson"), ("teaching/", ".oiteach")]
+        .iter()
+        .any(|(dir, ext)| {
+            path.strip_prefix(dir)
+                .and_then(|s| s.strip_suffix(ext))
+                .is_some_and(|id| {
+                    !id.is_empty()
+                        && !id.starts_with('.')
+                        && !id.contains(['/', '\\', ':', '<', '>', '"', '?', '|', '*'])
+                        && !id.chars().any(char::is_control)
+                })
+        })
+}
 fn is_course_path(path: &str) -> bool {
     if path.len() > 1200
         || path.contains(['\\', ':', '\0'])
@@ -26,22 +82,62 @@ fn is_course_path(path: &str) -> bool {
         .rsplit_once('.')
         .map(|(_, ext)| ext.to_ascii_lowercase())
         .unwrap_or_default();
-    path == "course.atlas-course.json"
+    path == MANIFEST
+        || is_lesson_record(path)
+        || path == "resources/practice.zip"
         || path.starts_with("lessons/") && matches!(ext.as_str(), "md" | "txt")
+        || path.strip_prefix("teaching/covers/").is_some_and(|name| {
+            !name.starts_with('.') && !name.contains('/') && name.ends_with(".svg")
+        })
+        || path.starts_with("resources/")
+            && path
+                .split('/')
+                .all(|p| !p.starts_with('.') || matches!(p, ".gitignore" | ".keep"))
+            && (matches!(
+                ext.as_str(),
+                "md" | "txt"
+                    | "html"
+                    | "json"
+                    | "csv"
+                    | "py"
+                    | "pdf"
+                    | "png"
+                    | "jpg"
+                    | "jpeg"
+                    | "webp"
+            ) || path.ends_with("/.gitignore")
+                || path.ends_with("/.keep"))
         || path.starts_with("media/")
             && matches!(
                 ext.as_str(),
-                "mp3" | "wav" | "m4a" | "ogg" | "webm" | "mp4" | "ogv"
+                "mp3"
+                    | "wav"
+                    | "m4a"
+                    | "ogg"
+                    | "webm"
+                    | "mp4"
+                    | "ogv"
+                    | "jpg"
+                    | "jpeg"
+                    | "png"
+                    | "gif"
+                    | "webp"
+                    | "avif"
             )
 }
 
 fn asset_path(manifest: &str, path: &str, media: bool) -> Result<String, Error> {
     let normalized = manifest.replace('\\', "/");
-    let prefix = normalized
-        .strip_suffix("course.atlas-course.json")
-        .filter(|p| p.is_empty() || p.ends_with('/'))
+    let prefix = manifest_name(&normalized)
+        .and_then(|name| normalized.strip_suffix(name))
         .ok_or_else(|| fail("请从 OpenIDEA 打开课程清单。"))?;
-    if !is_course_path(path) || !path.starts_with(if media { "media/" } else { "lessons/" }) {
+    if !is_course_path(path)
+        || !(if media {
+            path.starts_with("media/")
+        } else {
+            path.starts_with("lessons/") && !is_lesson_record(path)
+        })
+    {
         return Err(fail("课包路径无效"));
     }
     Ok(format!("{prefix}{path}"))
@@ -53,16 +149,90 @@ impl Study {
             .editor()
             .ok_or_else(|| fail("请从 OpenIDEA 打开课程清单。"))?
             .path();
+        if req["op"] == "take-export" {
+            let selected = if let Some((root, path)) = &self.pending_export {
+                manifest.replace('\\', "/") == *path
+                    && invocation
+                        .project()
+                        .ok_or_else(|| fail("请先打开课程项目"))?
+                        .root()?
+                        == *root
+            } else {
+                false
+            };
+            if selected {
+                self.pending_export = None;
+            }
+            return Ok(json!(selected));
+        }
+        if req["op"] == "list-media" {
+            let project = invocation
+                .project()
+                .ok_or_else(|| fail("请先打开课程项目"))?;
+            let root = project.root()?.replace('\\', "/");
+            let normalized = manifest.replace('\\', "/");
+            let prefix = manifest_name(&normalized)
+                .and_then(|name| normalized.strip_suffix(name))
+                .ok_or_else(|| fail("请从 OpenIDEA 打开课程清单。"))?;
+            let root = root.trim_end_matches('/');
+            let directory = if prefix.is_empty() {
+                format!("{root}/")
+            } else {
+                course_folder(root, &normalized)?;
+                prefix.to_owned()
+            };
+            let relative_dir = directory
+                .strip_prefix(root)
+                .unwrap_or_default()
+                .trim_start_matches('/');
+            let glob = if relative_dir.contains(['*', '?', '[', ']', '{', '}']) {
+                "**/media/**/*".to_owned()
+            } else {
+                format!("{relative_dir}media/**/*")
+            };
+            let mut paths: Vec<String> = project
+                .find_files(&glob, 4096)?
+                .into_iter()
+                .filter_map(|file| {
+                    let file = file.replace('\\', "/");
+                    let relative = file.strip_prefix(&directory)?;
+                    if relative.starts_with("media/") && is_course_path(relative) {
+                        Some(relative.to_owned())
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            paths.sort();
+            paths.dedup();
+            return Ok(json!(paths));
+        }
         let media = req["op"] == "read-media";
-        let path = asset_path(&manifest, text(req, "path", 1200)?, media)?;
-        if media {
+        let relative = text(req, "path", 1200)?;
+        let export = req["op"] == "read-editor-file";
+        if export && !is_course_path(relative) {
+            return Err(fail("课包路径无效"));
+        }
+        let record = !media && is_lesson_record(relative);
+        let path = if record || export {
+            let normalized = manifest.replace('\\', "/");
+            let prefix = manifest_name(&normalized)
+                .and_then(|name| normalized.strip_suffix(name))
+                .ok_or_else(|| fail("课包路径无效"))?;
+            format!("{prefix}{relative}")
+        } else {
+            asset_path(&manifest, relative, media)?
+        };
+        if media || export {
             return self.read_parts(req, invocation, &path);
         }
         let project = invocation
             .project()
             .ok_or_else(|| fail("请先打开课程项目"))?;
+        let limit = if record { 4 * 1024 * 1024 } else { 16384 };
         let original = match project.read_file(&path) {
-            Ok(value) if value.len() <= 16384 => Some(value),
+            Ok(value) if value.len() <= limit => Some(value),
+            Ok(_) if record => return Err(fail("课时资料超过 4 MiB")),
             Ok(_) => return Err(fail("课文文件超过 16 KiB")),
             Err(Error::NotFound(_)) => None,
             Err(_) => return Err(fail("无法读取课文，请检查路径和项目读取权限")),
@@ -73,8 +243,19 @@ impl Study {
         if req["op"] != "save-lesson" || req.get("original") != Some(&json!(original)) {
             return Err(fail("课文已在其他位置修改，请复制草稿后重新读取"));
         }
-        let body = text(req, "text", 16384)?;
-        if body.trim().is_empty() || body.contains('\0') || body.encode_utf16().count() > 3900 {
+        let body = text(req, "text", limit)?;
+        if record {
+            let data: Value = serde_json::from_str(body).map_err(|_| fail("课时资料格式无效"))?;
+            if !data["id"].is_string()
+                || (relative.starts_with("teaching/") && !data["answers"].is_object())
+                || (relative.starts_with("lessons/") && !data["sections"].is_array())
+            {
+                return Err(fail("课时资料格式无效"));
+            }
+        } else if body.trim().is_empty()
+            || body.contains('\0')
+            || body.encode_utf16().count() > 3900
+        {
             return Err(fail("课文内容应为 1 至 3900 个字符"));
         }
         project
@@ -136,10 +317,56 @@ impl Plugin for Study {
     fn run_command(
         &mut self,
         id: &str,
-        _: &Invocation,
+        ctx: &Invocation,
         _: Option<&str>,
     ) -> Result<Option<String>, Error> {
-        Err(Error::NotFound(id.to_owned()))
+        if id != "export-course" {
+            return Err(Error::NotFound(id.to_owned()));
+        }
+        let paths = ctx.selected_paths();
+        let [selected] = paths.as_slice() else {
+            return Err(fail("请选择一个课程目录或清单"));
+        };
+        let project = ctx.project().ok_or_else(|| fail("请先打开课程项目"))?;
+        let root = project.root()?;
+        let folder = course_folder(&root, selected)?;
+        let normalized = selected.replace('\\', "/");
+        let manifest = manifest_name(&normalized).unwrap_or(MANIFEST);
+        if !project.exists(&format!("{folder}/{manifest}"))? {
+            return Err(fail(
+                "找不到课程清单，请选择 .oicourse 文件或包含 course.oicourse 的目录。",
+            ));
+        }
+        let path = format!("{folder}/{manifest}");
+        self.pending_export = Some((root, path.clone()));
+        if let Err(err) = host::open_editor(&path, None) {
+            self.pending_export = None;
+            return Err(err);
+        }
+        // A new editor claims the request on load. Wake already open editors too.
+        let _ = host::post_view_message("course-manifest", r#"{"event":"export-course"}"#);
+        Ok(None)
+    }
+}
+fn open_export(req: &Value) -> Result<Value, Error> {
+    let key = text(req, "key", 128)?;
+    let mut tab = WebTab::new(
+        "course-export",
+        key,
+        if req["locale"] == "en" {
+            "Export course"
+        } else {
+            "加密导出课件"
+        },
+    );
+    tab.params = Some(text(req, "owner", 128)?.to_owned());
+    host::open_web_tab(&tab)?;
+    Ok(json!(true))
+}
+fn reply(id: u64, result: Result<Value, Error>) -> Value {
+    match result {
+        Ok(data) => json!({"requestId":id,"data":data}),
+        Err(e) => json!({"requestId":id,"error":e.to_string()}),
     }
 }
 fn fail(s: &str) -> Error {
@@ -330,6 +557,22 @@ impl Views for Study {
         event: ViewEvent,
         invocation: &Invocation,
     ) -> Result<(), Error> {
+        if view == "course-export" {
+            if let Some(msg) = event.tab_message() {
+                let req: Value =
+                    serde_json::from_str(&msg.text).map_err(|_| fail("消息格式无效"))?;
+                let id = req["requestId"]
+                    .as_u64()
+                    .ok_or_else(|| fail("请求编号无效"))?;
+                let result = if req["op"] == "get" {
+                    call(&req)
+                } else {
+                    Err(fail("无效的学习记录"))
+                };
+                host::post_tab_message(view, &msg.key, &reply(id, result).to_string())?;
+            }
+            return Ok(());
+        }
         if !matches!(view, "study" | "course-manifest") {
             return Err(fail("无效窗口"));
         }
@@ -340,16 +583,14 @@ impl Views for Study {
                 .ok_or_else(|| fail("请求编号无效"))?;
             let result = if view == "course-manifest" {
                 self.manifest_asset(&req, invocation)
+            } else if req["op"] == "open-export" {
+                open_export(&req)
             } else if req["op"] == "read-course" {
                 self.read_course(&req, invocation)
             } else {
                 call(&req)
             };
-            let reply = match result {
-                Ok(data) => json!({"requestId":id,"data":data}),
-                Err(e) => json!({"requestId":id,"error":e.to_string()}),
-            };
-            host::post_view_message(view, &reply.to_string())?;
+            host::post_view_message(view, &reply(id, result).to_string())?;
         }
         Ok(())
     }
@@ -358,38 +599,135 @@ impl Views for Study {
 mod tests {
     use super::*;
     #[test]
+    fn export_command_tracks_the_selected_course() {
+        use openidea_plugin::mock::MockHost;
+        let h =
+            MockHost::install().with_capabilities(&["project.read", "project.write", "storage"]);
+        h.set_project_root(Some("C:/app"));
+        let manifest = "C:/app/course/course.oicourse";
+        let p = h.invocation().project().unwrap();
+        p.write_file(manifest, "{}").unwrap();
+        h.select_paths(&[manifest]);
+        let mut s = Study::default();
+        s.run_command("export-course", &h.invocation(), None)
+            .unwrap();
+        assert!(h.revealed_views().is_empty());
+        let take = json!({"op":"take-export"});
+        h.open_editor("C:/app/other.oicourse", "plaintext", "{}", &[]);
+        assert_eq!(s.manifest_asset(&take, &h.invocation()).unwrap(), false);
+        h.open_editor(manifest, "plaintext", "{}", &[]);
+        assert_eq!(s.manifest_asset(&take, &h.invocation()).unwrap(), true);
+        assert_eq!(s.manifest_asset(&take, &h.invocation()).unwrap(), false);
+        let req = json!({"op":"read-editor-file","path":"course.oicourse","offset":0});
+        assert_eq!(
+            s.manifest_asset(&req, &h.invocation()).unwrap()["data"],
+            "e30="
+        );
+        assert!(
+            s.manifest_asset(
+                &json!({"op":"read-editor-file","path":"../course.oicourse","offset":0}),
+                &h.invocation()
+            )
+            .is_err()
+        );
+        h.select_paths(&["C:/app/course"]);
+        s.run_command("export-course", &h.invocation(), None)
+            .unwrap();
+        // The SDK mock treats drive-letter paths as relative. Supply the editor's actual path.
+        h.open_editor(r"C:\app\course\course.oicourse", "plaintext", "{}", &[]);
+        assert_eq!(s.manifest_asset(&take, &h.invocation()).unwrap(), true);
+        open_export(&json!({"key":"preview.1","owner":"teacher.1"})).unwrap();
+        assert_eq!(
+            h.web_tabs()[&("course-export".into(), "preview.1".into())]
+                .params
+                .as_deref(),
+            Some("teacher.1")
+        );
+        let request = json!({"requestId":17,"op":"get","key":"study/catalog"});
+        s.handle(
+            "course-export",
+            ViewEvent::from_tab_message("preview.1", request.to_string()),
+            &h.invocation(),
+        )
+        .unwrap();
+        let messages = h.tab_messages();
+        let (tab, key, body) = &messages[0];
+        assert_eq!((tab.as_str(), key.as_str()), ("course-export", "preview.1"));
+        assert_eq!(
+            serde_json::from_str::<Value>(body).unwrap(),
+            json!({"requestId":17,"data":null})
+        );
+        for selection in ["C:/app2/course", "C:/app/../course", "C:/app//course"] {
+            assert!(course_folder("C:/app", selection).is_err());
+        }
+    }
+    #[test]
+    fn list_media_for_active_manifest_only() {
+        let h = openidea_plugin::mock::MockHost::install()
+            .with_capabilities(&["project.read", "editor.read"]);
+        h.set_project_root(Some("/repo"));
+        h.open_editor("/repo/course/course.oicourse", "plaintext", "{}", &[]);
+        for path in [
+            "course/media/test.mp3",
+            "course/media/pics/a.png",
+            "course/media/README.md",
+            "other/media/test.mp4",
+            "course/media/x.svg",
+        ] {
+            h.add_file(path, "data");
+        }
+        let result = Study::default()
+            .manifest_asset(&json!({"op":"list-media"}), &h.invocation())
+            .unwrap();
+        assert_eq!(result, json!(["media/pics/a.png", "media/test.mp3"]));
+    }
+    #[test]
     fn assets_stay_in_the_manifest_directory() {
-        let manifest = r"C:\project\course\course.atlas-course.json";
+        let manifest = r"C:\project\course\course.oicourse";
         assert_eq!(
             asset_path(manifest, "lessons/a.md", false).unwrap(),
             "C:/project/course/lessons/a.md"
         );
         assert_eq!(
-            asset_path("/repo/course.atlas-course.json", "media/a.mp4", true).unwrap(),
+            asset_path("/repo/course.oicourse", "media/a.mp4", true).unwrap(),
             "/repo/media/a.mp4"
         );
         for bad in [
             "lessons/../a.md",
             "lessons/x.json",
-            "course.atlas-course.json",
+            "course.oicourse",
             "media/a.mp3",
             "lessons/a.md:foo.md",
         ] {
             assert!(asset_path(manifest, bad, false).is_err());
         }
-        assert!(asset_path("othercourse.atlas-course.json", "lessons/a.txt", false).is_err());
+        assert!(asset_path("course.atlas-course.json", "lessons/a.txt", false).is_err());
     }
     #[test]
     fn course_paths() {
+        assert!(is_course_path("resources/materials/example/.gitignore"));
+        assert!(is_course_path("resources/assignments/TO01.md"));
+        assert!(is_course_path("teaching/covers/TO01.svg"));
+        assert!(is_course_path("teaching/TO01.oiteach"));
+        assert!(is_course_path("lessons/TO01.oilesson"));
+        assert!(!is_course_path("lessons/TO01.oiteach"));
+        assert!(!is_course_path("teaching/../x.oiteach"));
+        assert!(asset_path(MANIFEST, "teaching/TO01.oiteach", false).is_err());
+        assert!(!is_course_path("teaching/covers/TO01.md"));
+        assert!(!is_course_path("resources/.git/config.json"));
+        assert!(!is_course_path("resources/../teaching/TO01.md"));
+        assert!(!is_course_path("teaching/TO01.md"));
         for path in [
-            "course.atlas-course.json",
+            "course.oicourse",
             "lessons/01/01/01.md",
             "media/audio/test.mp3",
         ] {
             assert!(is_course_path(path));
         }
         for path in [
-            "../course.atlas-course.json",
+            "../course.oicourse",
+            "course.atlas-course.json",
+            "course.json",
             "lessons/../readme.md",
             "media/../../password.txt",
             "lessons/test.rs",

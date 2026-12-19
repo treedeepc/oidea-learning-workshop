@@ -1,3 +1,39 @@
+## 0.1.8
+
+Export encrypted courses in the center editor. Use the project context menu or the editor toolbar to include current edits. Course cards and details open a temporary export tab.
+
+Preview Markdown in lesson files and course resources. Switch to the source, expand the reader and scroll wide tables horizontally. Course cards display a separate subject tag. Pick from 160 searchable icons or enter up to two characters.
+
+## 0.1.7
+
+Keep only the outline and references in course.oicourse. Edit public and instructor content in separate files per lesson. Import folders and unencrypted project ZIPs as well as encrypted courses.
+
+## 0.1.6
+
+Publish selected resources with each course. Both views can search, preview and download files. Original lesson worksheets take precedence over generated summaries.
+
+## 0.1.5
+
+Double-click an .oicourse file to open the visual editor directly. New projects use course.oicourse. Standalone JSON course files are no longer supported. Distribution uses encrypted ZIP packages.
+
+## 0.1.4
+
+Insert text, images, audio and video between lesson sections. Select files from the project's media folder and drag blocks to reorder them. Reading, slides and presentation mode use the same saved order in both roles.
+
+## 0.1.3
+
+The lesson editor now places Add section below the last section, alongside the file reference action in project files.
+
+## 0.1.2
+
+Right-click a course or use its actions button to export, archive, restore or remove it. The removal dialog explains which local copies will be affected. Progress, answers and notes are retained.
+
+## 0.1.1
+
+One course now provides student and teacher views, with a responsive reader, presentation mode, lesson notes and instructor materials.
+
+Right-click a course folder, manifest or library card to export an encrypted course. Set an optional password to restrict teacher access while keeping student access automatic. An empty password allows unrestricted teacher access. Existing projects and unencrypted courses remain importable.
+
 ## 0.1.0
 
 First standalone version. Includes English and Chinese interfaces, offline courses, course authoring, audio and video, personal LAN transfers, and classrooms with an optional Rust relay.

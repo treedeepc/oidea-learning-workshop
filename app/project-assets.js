@@ -10,12 +10,15 @@ import {fillSamples} from "./samples.js";
 const drafts=new Map();
 const normalize=text=>(text??"").replace(/\r\n?/g,"\n");
 function dirty(file){return file.value!==normalize(file.original);}
+export function lessonDrafts(){
+ return new Map([...drafts].filter(([,file])=>dirty(file)).map(([path,file])=>[path,file.value]));
+}
 function refresh(){
  for(const [path,file] of drafts){
    for(const view of file.views){
      if(!view.area.isConnected){file.views.delete(view);continue;}
      if(view.area.value!==file.value)view.area.value=file.value;
-     view.status.textContent=file.error||(file.saving?tr("保存中…"):dirty(file)?tr("切换到文本或关闭前，请保存课文"):file.original===null?tr("保存后将创建课文文件"):tr("课文已同步"));
+     view.status.textContent=file.error||(file.saving?tr("保存中…"):dirty(file)?tr("关闭前，请保存课文"):file.original===null?tr("保存后将创建课文文件"):tr("课文已同步"));
      view.reload.hidden=!file.error;
      view.save.hidden=!dirty(file);
      view.save.disabled=!!file.saving;
@@ -105,9 +108,9 @@ export function lessonEditor(parent,field,readOnly){
 let queue=Promise.resolve();
 export function mediaPreview(parent,field,media,samples){
  bindPath(parent,field,async target=>{
-   const item={...media};
-   if(!["audio","video"].includes(item.type)||typeof item.path!=="string"||!item.path.startsWith("media/"))
-     throw Error(tr("媒体请放到 media/ 下"));
+   const item={...media,path:String(media.path||"").replaceAll("\\","/")};
+   if(!["audio","video","image"].includes(item.type)||!/^media\/.+[^/]$/.test(item.path))
+     throw Error(tr("请选择 media/ 下的具体文件，例如 media/test.mp3。"));
    mediaType(item);
    const status=el(target,"small","",tr("正在载入媒体…"));
    if(!item.base64&&samples)await fillSamples({stages:[{lessons:[{media:[item]}]}]});

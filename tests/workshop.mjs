@@ -1,0 +1,100 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {studentCopy,hasTeaching} from "../app/atlas-course-format.js";
+import {importFiles} from "../app/archives.js";
+const {chromium}=await import(process.env.ATLAS_PLAYWRIGHT_MODULE||"playwright");
+const file=process.argv[2]||"dist/AI课程项目-普通ZIP/AI 个人效率与自动化.zip";
+const master=await importFiles(new File([readFileSync(file)],"course.zip"));
+assert.ok(hasTeaching(master));
+const student=studentCopy(master);
+assert.equal(hasTeaching(student),false);
+const browser=await chromium.launch({headless:true,channel:process.env.ATLAS_CHANNEL});
+const p=await browser.newPage({locale:"zh-CN",viewport:{width:1680,height:990}});
+const errors=[];
+p.on("pageerror",e=>errors.push(e.message));
+p.setDefaultTimeout(8000);
+const click=name=>p.getByRole("button",{name,exact:true}).first().click();
+async function shot(name){
+ await p.screenshot({path:"target/workshop-"+name+".png"});
+ assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),name);
+}
+try{
+ await p.goto(new URL("../web/study.html",import.meta.url).href);
+ await click("导入课程");
+ await p.locator('dialog input[type=file]').first().setInputFiles({name:"previous.oicourse",mimeType:"application/octet-stream",buffer:Buffer.from(JSON.stringify(student))});
+ await p.locator(".course-list button").first().click();
+ await p.getByLabel("个人记录").fill("原来学员版的笔记");
+ await click("保存笔记");
+ await click("导入课程");
+ await p.locator('dialog input[type=file]').first().setInputFiles(file);
+ await p.locator(".course-list button").first().click();
+ assert.equal(await p.getByLabel("个人记录").inputValue(),"原来学员版的笔记");
+ await p.getByRole("searchbox").fill("per05");
+ assert.equal(await p.locator(".directory-list button").count(),1);
+ await p.locator(".directory-list button").click();
+ await p.locator("h1").filter({hasText:"PER05"}).waitFor();
+ await p.getByRole("searchbox").fill("");
+ await click("下一页");
+ const content=await p.innerText(".lesson .slide-stage");
+ assert.match(content,/读懂标识与字段/);
+ assert.doesNotMatch(await p.textContent(".lesson-grid"),/编号看起来像技术细节|参考答案与解析|录制脚本/);
+ await shot("student");
+ await click("练习与作业");
+ await p.getByLabel("作答",{exact:true}).first().fill("课堂回答");
+ await click("保存练习");
+ await shot("practice");
+ await click("切换教师端");
+ await p.getByText("备课与演示",{exact:true}).waitFor();
+ assert.equal(await p.getByLabel("作答",{exact:true}).first().inputValue(),"");
+ await click("逐页课件");
+ assert.equal(await p.innerText(".lesson .slide-stage"),content);
+ assert.match(await p.innerText(".speaker"),/编号看起来像技术细节/);
+ await shot("teacher");
+ await click("投屏");
+ assert.doesNotMatch(await p.innerText(".projection"),/编号看起来像技术细节|录制脚本/);
+ await p.keyboard.press("ArrowRight");
+ assert.match(await p.innerText(".projection"),/追踪一条关联/);
+ await shot("project");
+ await p.keyboard.press("Escape");
+ await p.emulateMedia({media:"print"});
+ assert.equal(await p.locator(".print-pages .slide-page:visible").count(),8);
+ assert.equal(await p.locator(".speaker:visible").count(),0);
+ await p.emulateMedia({media:"screen"});
+ await click("备课与演示");
+ await shot("prep");
+ await click("录制脚本");
+ await p.getByText("开场口播",{exact:true}).waitFor();
+ await click("视频封面");
+ const download=p.waitForEvent("download");await click("下载封面 PNG");
+ assert.equal((await download).suggestedFilename(),"PER05.png");
+ await click("资料与工具");
+ if(master.practiceArchive){
+   const assets=p.waitForEvent("download");await click("下载全课程练习资料");
+   assert.equal(readFileSync(await (await assets).path()).toString("base64"),master.practiceArchive);
+ }
+ const files=p.waitForEvent("download");await click("下载本课文件 ZIP");
+ assert.equal((await files).suggestedFilename(),"PER05.zip");
+ await shot("resources");
+ await click("切换学生端");
+ await click("练习与作业");
+ assert.equal(await p.getByLabel("作答",{exact:true}).first().inputValue(),"课堂回答");
+ for(const width of [2110,1366,1090,770,390,320]){
+   await p.setViewportSize({width,height:width>2000?1230:825});
+   await p.waitForFunction(()=>document.querySelector(".lesson-nav").open===(innerWidth>900));
+   if(width<=1240)assert.ok(await p.evaluate(()=>document.querySelector(".lesson").getBoundingClientRect().bottom<=document.querySelector(".lesson-tools").getBoundingClientRect().top+1));
+   await shot(String(width));
+ }
+ await p.setViewportSize({width:1440,height:900});
+ await click("我的课程");await click("导出课程");
+ const studentZip=p.waitForEvent("download");await click("导出 ZIP");
+ assert.deepEqual(await importFiles(new File([readFileSync(await (await studentZip).path())],"student.zip")),student);
+ await p.reload();await p.waitForSelector(".hero");
+ assert.equal(await p.locator(".cards h3").filter({hasText:master.title}).count(),1);
+ await click("继续学习");
+ await p.locator("h1").filter({hasText:"PER05"}).waitFor();
+ await click("切换教师端");
+ await p.getByText("视频封面",{exact:true}).waitFor();
+ assert.deepEqual(errors,[]);
+ console.log("PASS single import, split roles, teacher tools, projection, practice, print, export and reload");
+} catch(e){console.log(errors,await p.innerText("#status"));await p.screenshot({path:"target/workshop-fail.png"});throw e;}
+finally{await browser.close();}

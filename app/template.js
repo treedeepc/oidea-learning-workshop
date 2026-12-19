@@ -1,23 +1,29 @@
 import {sampleFiles,samplePath} from "./samples.js";
-export const manifestName="course.atlas-course.json";
+export const manifestName="course.oicourse";
 export const instructions=`# Learning Workshop · 课程项目
 
-1. 编辑 course.atlas-course.json 中的课程名称、学科和简介。课程 id 发布后保持不变，每次修订更新 version。
-2. stages 数组按顺序列出阶段，lessons 列出课时。新增课时可复制一条，改用唯一的 id 和新的正文路径。minutes 是建议分钟数，objectives 是目标，prerequisites 只能引用前面的课时。
+1. 双击 course.oicourse 进入课程编辑器，填写课程名称、学科和简介，单独选择课程图标。按 Ctrl+S 保存。课程 id 发布后保持不变，每次修订更新 version。
+2. 主清单只记录课程信息、阶段、课时目录与资源引用。课时公开内容在 lessons/课号.oilesson，讲师资料在 teaching/课号.oiteach。课时资料自动保存，目录修改按 Ctrl+S。
 3. 在 lessons/ 内编写 UTF-8 正文。sections 使用 type、title 和 path。也可用 body 直接填写正文，二选一。可用类型有 text、reading、dialogue、code、diagram。Markdown 文件按文本展示，代码不执行。
-4. exercises 是练习。choice 的 answer 从 0 开始计数，practice 等开放题用文本作答。自学版提供 explanation。导出学生版会移除练习的答案和解析，请另行核对正文。
-5. 音视频放入 media/。在对应课时的 media 数组中添加条目，例如 {"type":"audio","title":"朗读","path":"media/audio/intro.mp3"} 或 {"type":"video","title":"演示","path":"media/video/demo.mp4"}。可附 transcript 和 captions。单段媒体最多 32 MiB，含媒体编码的完整课程 JSON 最多 48 MiB。
-6. 保存文件，在学习工坊的「导入课程」中选择「当前项目」或选择整个目录。课程详情可导出 ZIP。ZIP 必须包含一份 .atlas-course.json 清单，其余文件使用相对路径。导入会创建本地副本，修改项目后需要重新导入。
+4. 在「练习与作业」编辑题目、答案和解析。题目保存在公开课时文件，答案和解析按题目标识保存在讲师文件。
+5. 图片、音频和视频放入 media/。在「页面编辑 → 内容块」的段落下选择插入类型，点选文件。拖动块左侧的六点手柄排序。在对应课时的 media 数组中添加条目，例如 {"type":"audio","title":"朗读","path":"media/audio/intro.mp3"} 或 {"type":"video","title":"演示","path":"media/video/demo.mp4"}。可附 transcript 和 captions。单段媒体最多 32 MiB，含媒体编码的完整课程 JSON 最多 48 MiB。
+6. 保存文件后，右键项目目录或 course.oicourse → 加密导出课件。也可在学习工坊导入整个项目，右键课程卡片导出。导出时填写教师端密码，进入本课教师端时需验证。留空时无需验证。保留项目原稿，修改后重新导出。
 
-7. 若清单含 workshopSamples 标记，media/samples/ 中的演示资源由插件离线提供。ZIP 包含实际文件。替换示例请改用 media/ 下的新路径，替换完毕可删除标记。
+7. 若清单含 workshopSamples 标记，media/samples/ 中的演示资源由插件离线提供。导出的课件内嵌实际媒体。替换示例请改用 media/ 下的新路径，替换完毕可删除标记。
+
+8. 在「本页讲师讲稿」填写讲稿，在「讲师资料」填写备课和录制脚本。讲师文件的 coverPath 可引用 teaching/covers/课号.svg。保留原项目供备课，未加密项目 ZIP 含完整讲师资料。对外分发时可导出学生版，或导出完整课件并设置教师端密码。
+
+9. 可选的公开资料放在 resources/ 下。在「课程信息 → 公开资料」逐行填写相对路径。独立作业单使用 resources/assignments/课号.md。仅填写学生可见的文件，保留完整练习工程目录。
 
 ## Authoring a course
 
-Edit the manifest to set the title, subject, version, stages and lessons. Keep IDs stable. A section has inline body text or a path to a UTF-8 file in lessons/. Put audio and video in media/ and reference their relative paths in each lesson. Choice answers use zero-based indices. Use Import course → Current project or choose the project folder. Export ZIP from the course details page. Reimport after editing the original project.
+Keep the main text public. The outline references lessons/<id>.oilesson and teaching/<id>.oiteach. The latter contains instructor notes and answers. An unencrypted project ZIP includes these private files. List public files under resources/ in Course information → Public resources. Right-click the saved manifest to export an encrypted course. The optional password controls teacher access. Leave it blank for unrestricted access.
 
-If the manifest contains workshopSamples, media samples are loaded from the local plugin. The ZIP contains the actual files under media/samples/. To replace a sample, use a different path in media/. Remove workshopSamples once all references have been replaced.
+Open course.oicourse in OpenIDEA to set the title, subject, version, stages and lessons. Keep IDs stable. A section has inline body text or a path to a UTF-8 file in lessons/. Put images, audio and video in media/. Insert them below a block in the page editor and drag the six dots to reorder. Choice answers use zero-based indices. Use Import course → Current project or choose the project folder. Export ZIP from the course details page. Reimport after editing the original project.
+
+If the manifest contains workshopSamples, media samples are loaded from the local plugin. The encrypted course embeds the actual files. To replace a sample, use a different path in media/. Remove workshopSamples once all references have been replaced.
 `;
-export const mediaGuide="将音频和视频放到此目录，在课时的 media 中引用相对路径。\nPlace media files here and reference their paths in the lesson.\n";
+export const mediaGuide="将图片、音频和视频放到此目录。在页面编辑的内容块下方点选文件。\nPlace media files here and reference their paths in the lesson.\n";
 
 export function starter(english=false){
  const t=(zh,en)=>english?en:zh;
@@ -43,7 +49,7 @@ export function starter(english=false){
    media:[{type:i?"video":"audio",path:samplePath(sampleFiles[i]),title}],
    exercises:[{type:"practice",prompt,answer,explanation:t("对照时间点重播，检查记录是否准确。","Replay at the noted times to check your observations.")}]
  }));
- return {format:"atlas.course",schemaVersion:1,id:"workshop.example",version:"1.0.0",subject:t("通识","General"),
+ return {format:"atlas.course",schemaVersion:1,id:"workshop.example",icon:"book",version:"1.0.0",subject:t("通识","General"),
  title:t("我的课程","My course"),description:t("填写课程简介、目标和适合的学习者。","Describe the goals and intended learners."),
  stages:[{id:"basics",title:t("第一阶段 · 入门","Stage 1 · Getting started"),lessons:[{
   id:"observe",title:t("观察与判断","Observation and judgment"),minutes:15,objectives:[t("区分观察与推断","Distinguish observations from inferences")],

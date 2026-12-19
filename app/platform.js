@@ -6,6 +6,7 @@ let counter=crypto.getRandomValues(new Uint32Array(1))[0]*1048576;
 const waiting=new Map();
 host?.onMessage(raw=>{
   const reply=typeof raw==="string"?JSON.parse(raw):raw;
+  if(reply.event==="export-course"){window.dispatchEvent(new Event("study-export"));return;}
   waiting.get(reply.requestId)?.(reply);
 });
 export function request(op,params={}){
@@ -95,7 +96,7 @@ export const apiFor=room=>(action,data={})=>remote(room.server,action,{...data,c
 export async function projectRead(path,max,op="read-course"){
  const fetchPart=offset=>request(op,{path,offset});
  const first=await fetchPart(0);
- if(!Number.isSafeInteger(first.size)||first.size<1||first.size>max)throw Error(tr("课包过大或文件过多"));
+ if(!Number.isSafeInteger(first.size)||first.size<0||first.size>max||(!first.size&&!path.startsWith("resources/")))throw Error(tr("课包过大或文件过多"));
  const all=new Uint8Array(first.size);
  for(let offset=0;offset<all.length;){
    const part=offset?await fetchPart(offset):first;

@@ -1,6 +1,6 @@
 //! The chat agent authors the content. This provider only reads the selected
 //! course project or turns a structured request into a local, importable ZIP.
-use super::{Study, asset_path, fail};
+use super::{MANIFEST, Study, asset_path, fail};
 use openidea_plugin::{Error, Invocation, McpProvider, host};
 use serde_json::{Value, json};
 use std::{
@@ -9,7 +9,6 @@ use std::{
 };
 use zip::{CompressionMethod, ZipWriter, write::SimpleFileOptions};
 
-const MANIFEST: &str = "course.atlas-course.json";
 const MAX_MEDIA: usize = 12 * 1024 * 1024;
 type Result<T> = std::result::Result<T, Error>;
 
@@ -49,6 +48,25 @@ fn project_data(
             }
             let mut result = json!({"id":string(&lesson["id"],96)?,"title":string(&lesson["title"],90)?,"minutes":lesson["minutes"].as_u64()});
             if tool == "read_lesson" && result["id"] == args["lessonId"] {
+                let public;
+                let lesson = if pkg["projectVersion"] == 2 {
+                    let path = string(&lesson["lessonPath"], 300)?;
+                    if !super::is_lesson_record(path) || !path.starts_with("lessons/") {
+                        return Err(fail("Expected a public lesson file"));
+                    }
+                    let text = read(path)?;
+                    if text.len() > 4 * 1024 * 1024 {
+                        return Err(fail("Lesson file exceeds 4 MiB"));
+                    }
+                    public = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}'))
+                        .map_err(|_| fail("Invalid lesson file"))?;
+                    if public["id"] != lesson["id"] {
+                        return Err(fail("Wrong lesson ID"));
+                    }
+                    &public
+                } else {
+                    lesson
+                };
                 let mut sections = vec![];
                 let mut length = 0;
                 for s in list(&lesson["sections"])? {
@@ -147,6 +165,10 @@ fn media_path(m: &Value) -> Result<&str> {
         .unwrap_or_default()
         .to_ascii_lowercase();
     let valid = match m["type"].as_str() {
+        Some("image") => matches!(
+            ext.as_str(),
+            "jpg" | "jpeg" | "png" | "gif" | "webp" | "avif"
+        ),
         Some("video") => matches!(ext.as_str(), "mp4" | "webm" | "ogv"),
         Some("audio") => matches!(ext.as_str(), "mp3" | "wav" | "m4a" | "ogg" | "webm"),
         _ => false,
@@ -188,6 +210,7 @@ fn build(
     string(&course["version"], 32)?;
     course["format"] = json!("atlas.course");
     course["schemaVersion"] = json!(1);
+    course["projectVersion"] = json!(2);
     let mut zip = ZipWriter::new(Cursor::new(Vec::new()));
     let mut titles = HashSet::new();
     let mut media = std::collections::BTreeMap::new();
@@ -267,6 +290,39 @@ fn build(
                 }
                 *uses += 1;
             }
+            let id = string(&l["id"], 96)?.to_owned();
+            let lesson_path = format!("lessons/{id}.oilesson");
+            let mut reference =
+                json!({"id":id,"title":l["title"],"minutes":l["minutes"],"lessonPath":lesson_path});
+            let mut answers = json!({});
+            for (n, section) in l["sections"].as_array_mut().unwrap().iter_mut().enumerate() {
+                section["key"] = json!(format!("s{}", n + 1));
+            }
+            for (n, ex) in l["exercises"]
+                .as_array_mut()
+                .unwrap()
+                .iter_mut()
+                .enumerate()
+            {
+                let key = format!("q{}", n + 1);
+                ex["key"] = json!(key);
+                if !student {
+                    let obj = ex.as_object_mut().unwrap();
+                    answers[key] = json!({"answer":obj.remove("answer"),"explanation":obj.remove("explanation")});
+                }
+            }
+            if !student {
+                let file = format!("teaching/{id}.oiteach");
+                let teacher = json!({"id":id,"speakerNotes":{},"answers":answers});
+                add(&mut zip, &file, teacher.to_string().as_bytes())?;
+                reference["teachingPath"] = json!(file);
+                entries += 1;
+            }
+            l.as_object_mut().unwrap().remove("title");
+            l.as_object_mut().unwrap().remove("minutes");
+            add(&mut zip, &lesson_path, l.to_string().as_bytes())?;
+            entries += 1;
+            *l = reference;
         }
     }
     if entries + media.len() > 4096 {
@@ -288,7 +344,7 @@ fn build(
     }
     let manifest = serde_json::to_vec_pretty(&course).map_err(|_| fail("Invalid manifest"))?;
     add(&mut zip, MANIFEST, &manifest)?;
-    add(&mut zip,"README.md","学习工坊 · Learning Workshop\n导入课程 → 选择 ZIP 或 JSON。编辑项目时打开 course.atlas-course.json。\nImport this ZIP directly or unpack and edit course.atlas-course.json.\n".as_bytes())?;
+    add(&mut zip,"README.md","学习工坊 · Learning Workshop\n导入课程 → 选择课程文件。解压后双击 course.oicourse 编辑课程。\nImport this ZIP directly or unpack and open course.oicourse.\n".as_bytes())?;
     add(
         &mut zip,
         "media/README.md",
@@ -336,7 +392,7 @@ impl McpProvider for Study {
                     return Ok(json!({
                         "path": path, "bytes": bytes.len(), "lessons": count, "edition": edition,
                         "published": false,
-                        "import": "学习工坊 → 导入课程 → 选择 ZIP 或 JSON / Import course → ZIP or JSON",
+                        "import": "学习工坊 → 导入课程 → 选择课程文件 / Import course → Choose course file",
                         "storage": "Plugin data directory. Copy the ZIP elsewhere before uninstalling."
                     }).to_string());
                 }

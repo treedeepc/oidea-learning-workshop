@@ -20,7 +20,7 @@
 .editor-group>summary{padding:10px 4px}
 .editor-group>.plain{padding-left:12px;font-size:13px}
 .editor-link{width:100%;border:0;background:transparent;padding:9px 12px;text-align:left;justify-content:start;gap:12px;font-size:13px}
-.editor-link .num{font-size:12px}
+.editor-link .num{font-size:12px;flex:none;white-space:nowrap}
 .editor-link[aria-current],.editor-link[aria-current] .num{color:var(--primary);font-weight:650;background:var(--wash)}
 .editor-outline .add-stage{width:100%;margin:12px 0 16px}
 .editor-pane{overflow-y:auto;min-width:0;scrollbar-width:thin;padding:22px 4px 48px;container-type:inline-size}
@@ -29,6 +29,9 @@
 .editor-info>summary{padding-inline:0}
 .editor-info>summary span{font-size:14px;font-weight:400;margin-left:14px}
 .editor-info[open]>summary span{display:none}
+.editor-resources{padding-bottom:14px}
+.editor-resources p{margin:10px 0}
+.editor-resources textarea{height:160px;font-family:Consolas,monospace}
 .course-fields{grid-template-columns:2fr 1fr;padding-bottom:20px}
 .lesson-fields{grid-template-columns:minmax(0,1fr) minmax(0,1.3fr) 130px}
 .lesson-fields>.field:has(textarea),.course-fields:not(.course-ids)>.field:last-child{grid-column:1/-1}
@@ -46,6 +49,38 @@
 .editor-tools{padding:18px 0}
 .editor-tools button,.add-stage{color:var(--primary)}
 .editor-list{display:grid;gap:18px}
+.editor-list:first-child{padding-top:18px}
+.block-hint{font-size:13px;line-height:1.65;margin:14px 0}
+.block-warning{color:var(--warn)}
+.editor-text[aria-invalid=true]{border-color:var(--warn)}
+.block-card{position:relative;min-width:0;scroll-margin:12px}
+.block-card.moving{opacity:.48}
+.block-card.drop-before:before,.block-card.drop-after:after{content:"";position:absolute;left:0;right:0;top:-8px;height:3px;background:var(--primary);border-radius:3px}
+.block-card.drop-after:after{top:auto;bottom:-6px}
+.block-heading{gap:5px;flex-wrap:nowrap;border-bottom:1px solid var(--stroke);padding-bottom:9px}
+.block-heading strong{color:var(--soft);font-size:13px;margin-right:auto;white-space:pre}
+.course-editor .block-heading button.plain{min-height:30px;padding:4px 6px;font-size:13px}
+.block-heading .block-grip{cursor:grab;touch-action:none;user-select:none;color:var(--soft)}
+.block-grip svg{stroke-width:3.6px;stroke-linecap:round}
+.block-heading .block-grip:active{cursor:grabbing}
+.block-list .block-insert{padding:10px 0 2px;gap:6px}
+.course-editor .block-insert button{font-size:13px;padding:6px 10px;min-height:34px;gap:6px}
+.block-insert button:first-of-type{background:var(--wash);border-color:transparent}
+.block-insert button svg{width:16px;height:16px}
+.block-source{align-items:end}
+.block-source .field{flex:1 1 180px}
+.block-card .editor-item{grid-template-columns:minmax(0,1fr);gap:12px}
+.block-list+details{margin-top:20px}
+.media-picker .media-options{max-height:45vh;overflow:auto;margin-block:14px;border-block:1px solid var(--stroke);padding:8px 0}
+.media-options .plain{display:flex;justify-content:flex-start;width:100%;text-align:left;overflow-wrap:anywhere}
+.media-options svg{flex:none;color:var(--primary)}
+.media-picker details[open]{width:100%}
+@container(max-width:500px){
+ .block-list .block-insert{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .block-heading{gap:1px}
+ .course-editor .block-heading button.plain{padding-inline:3px}
+ .course-editor .block-insert button{padding-inline:3px}
+}
 .editor-item{min-width:0;padding:18px;border-radius:10px;background:var(--bg);border:1px solid var(--stroke)}
 .section-fields{grid-template-columns:minmax(140px,1fr) minmax(0,2.4fr) auto;align-items:end}
 .section-fields:not(:has(button)){grid-template-columns:minmax(140px,1fr) minmax(0,2.4fr)}
@@ -66,6 +101,7 @@
  .editor-toolbar{gap:8px;padding-block:8px 12px}
  .editor-toolbar button,.editor-tools button{font-size:13px;padding:7px 9px;min-height:36px}
  .editor-actions{width:100%;display:grid;grid-template-columns:1fr 1.25fr}
+ .manifest-editor .editor-actions>.primary{grid-column:1/-1}
  .editor-identity h1{font-size:17px}
  .editor-outline>summary{padding:12px 0}
 }

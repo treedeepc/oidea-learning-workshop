@@ -3,7 +3,7 @@ import {digest,Peers,download,chunks} from "./peers.js";
 import {host,remote,origin,apiFor,read,save,storePackage,cached} from "./platform.js";
 import {parseCourse,serializeCourse} from "./atlas-course-format.js";
 import {btn,el,input,row,dlg,notice,flat,date,localTime,select,error} from "./ui.js";
-import {courseTitle,libraryEntries,teachingCopy} from "./library.js";
+import {courseTitle,libraryEntries,teachingCopy,otherView,sources,authorizeTeacher} from "./library.js";
 export let rooms=[];
 let peers,sharing,live,interval;
 export function stopSharing(){peers?.stop();peers=null;sharing=null;clearInterval(interval);}
@@ -92,14 +92,23 @@ async function getBook(room,item,p2p){
    source=result.via;text=result.text;await storePackage(text);
   }finally{receiver?.stop();}
  }
- const pkg=parseCourse(text);
+ let pkg=parseCourse(text);
  if(pkg.edition!=="student")throw Error(tr("教室仅支持学生版"));
+ // Restore private notes only on the instructor's own machine and only for this exact publication.
+ if(room.teacher){
+   const master=libraryEntries(true,"all").find(([key,p])=>p.id===pkg.id&&sources.get(otherView(key))===h);
+   if(master&&await authorizeTeacher(master[0]))pkg=libraryEntries(true,"all").find(([k])=>k===master[0])[1];
+ }
  const access=await api("access",{hash:h});
  if(access?.allowed!==true)throw Error(tr("访问授权失效"));
  return {pkg,text,source,until:Date.now()+1000*(item.ends-access.now)};
 }
 function publish(room,reload){
  const {d,body}=dlg(tr("发布课程"));
+ if(!libraryEntries(true).length){
+   el(body,"p","muted",tr("暂无可发布的课程。请先导入课程或恢复已归档的课程。"));
+   return;
+ }
  const pick=select(body,tr("课程"),libraryEntries(true).map(([k,p])=>[k,courseTitle(p)]));
  const now=new Date();
  const start=input(body,tr("开始时间（本地）"),"",localTime(now),"datetime-local");
@@ -107,6 +116,7 @@ function publish(room,reload){
  el(body,"p","muted",tr("将课程正文、题面、项目文件与内嵌媒体上传到当前教室。练习答案、解析、学习记录和密钥不上传。再次发布相同内容会更新开放时间。"));
  btn(body,tr("发布学生版"),async()=>{
    if(!room.teacher)throw Error(tr("只有教师可发布课程"));
+   if(!await authorizeTeacher(pick.value))return;
    const pkg=teachingCopy(pick.value),api=apiFor(room);
    const starts=start.valueAsNumber?Date.parse(start.value)/1000:NaN,ends=Date.parse(end.value)/1000;
    if(!Number.isFinite(starts)||!Number.isFinite(ends)||starts>=ends)throw Error(tr("请检查起止时间"));

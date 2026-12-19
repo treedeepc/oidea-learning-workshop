@@ -16,6 +16,6 @@ for(const [name,pkg,total] of [["english",english(),120],["rust",rust(),100]]){
    assert.ok(!("answer" in e)&&!("explanation" in e));
  }
  assert.deepEqual(parseCourse(serializeCourse(student)),student);
- writeFileSync("dist/"+name+".atlas-course.json",raw);
+ writeFileSync("dist/"+name+".oicourse",raw);
  console.log(name,lessons.length,"lessons",lessons.reduce((n,l)=>n+l.exercises.length,0),"exercises",Buffer.byteLength(raw),"bytes");
 }
